@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { BookOpen, ExternalLink, LoaderCircle, Pencil, Plus, Search, Trash2 } from "lucide-react";
 import { Link } from "react-router-dom";
 import { toast } from "sonner";
@@ -13,6 +13,9 @@ import {
 } from "@/components/ui/dialog";
 import { AdminGuideEditor } from "./AdminGuideEditor";
 import { AdminSectionSelect } from "./AdminSectionSelect";
+import { AdminSubdivisionPdfs } from "./AdminSubdivisionPdfs";
+import { footingPdfScope } from "@/api/subdivisionPdfs";
+import { footingTitle } from "@/api/libraryActivity";
 import {
   listLessons,
   createLesson,
@@ -22,34 +25,53 @@ import {
 } from "@/api/lessons";
 import { listCategories } from "@/api/categories";
 import { matchesGuideQuery } from "@/lib/guide-search";
+import { watchCatalog } from "@/lib/catalog-refresh";
 import type { Category, Lesson } from "@/types";
 
-export function AdminGuides() {
+export function AdminGuides({
+  initialSection = "",
+  initialPdfScope = "",
+}: {
+  initialSection?: string;
+  initialPdfScope?: string;
+}) {
   const [guides, setGuides] = useState<Lesson[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
   const [query, setQuery] = useState("");
-  const [section, setSection] = useState("");
+  const [section, setSection] = useState(initialSection);
+  const [pdfScope, setPdfScope] = useState(initialPdfScope);
   const [editor, setEditor] = useState<{ lesson: Lesson | null; preset: string } | null>(null);
   const [dirty, setDirty] = useState(false);
   const [saving, setSaving] = useState(false);
   const [deleting, setDeleting] = useState<string | null>(null);
+  const request = useRef(0);
+  const loaded = useRef(false);
 
   const refresh = useCallback(async () => {
-    setLoadError("");
+    const current = ++request.current;
     try {
       const [nextGuides, nextCategories] = await Promise.all([listLessons(), listCategories()]);
+      if (current !== request.current) return;
+      loaded.current = true;
       setGuides(nextGuides);
       setCategories(nextCategories);
+      setLoadError("");
     } catch (err) {
-      setLoadError(err instanceof Error ? err.message : "Could not load the content library.");
+      if (current === request.current && !loaded.current) {
+        setLoadError(err instanceof Error ? err.message : "Could not load the content library.");
+      }
     } finally {
-      setLoading(false);
+      if (current === request.current) setLoading(false);
     }
   }, []);
   useEffect(() => {
-    void refresh();
+    const stop = watchCatalog(refresh);
+    return () => {
+      stop();
+      request.current += 1;
+    };
   }, [refresh]);
   const filtered = useMemo(
     () =>
@@ -60,6 +82,12 @@ export function AdminGuides() {
     [guides, section, query, categories],
   );
   const hasSections = categories.some((category) => category.parentId);
+  const selectedSection = categories.find(
+    (category) => category.id === section && category.parentId,
+  );
+  const containsFootings =
+    selectedSection?.code === "03 30 00" &&
+    categories.some(({ id, code }) => id === selectedSection.parentId && code === "03");
 
   function openEditor(lesson: Lesson | null) {
     setDirty(false);
@@ -131,11 +159,45 @@ export function AdminGuides() {
           <AdminSectionSelect
             categories={categories}
             value={section}
-            onChange={setSection}
+            onChange={(value) => {
+              setSection(value);
+              setPdfScope("");
+            }}
             all
             disabled={loading}
           />
         </div>
+      </div>
+      {selectedSection ? (
+        <div className="space-y-4">
+          {containsFootings && pdfScope === footingPdfScope ? (
+            <AdminSubdivisionPdfs scope={footingPdfScope} title={footingTitle} />
+          ) : containsFootings && pdfScope !== section ? (
+            <>
+              <AdminSubdivisionPdfs scope={footingPdfScope} title={footingTitle} />
+              <details className="rounded-xl border border-border bg-card p-4">
+                <summary className="cursor-pointer font-medium">
+                  {selectedSection.name} subdivision PDFs
+                </summary>
+                <div className="mt-4">
+                  <AdminSubdivisionPdfs
+                    key={section}
+                    scope={section}
+                    title={selectedSection.name}
+                  />
+                </div>
+              </details>
+            </>
+          ) : (
+            <AdminSubdivisionPdfs key={section} scope={section} title={selectedSection.name} />
+          )}
+        </div>
+      ) : (
+        <p className="text-sm text-muted-foreground">
+          Choose a subsection above to manage its PDFs.
+        </p>
+      )}
+      <div className="rounded-xl border border-border bg-card">
         {loading ? (
           <p role="status" className="flex items-center gap-3 p-7 text-muted-foreground">
             <LoaderCircle className="h-5 w-5 animate-spin" />

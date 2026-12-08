@@ -36,7 +36,7 @@ router.put(
   "/:id",
   [
     param("id").isMongoId().withMessage("Valid user id is required"),
-    body("role").optional().isIn(["user", "admin"]).withMessage("Role must be user or admin"),
+    body("role").optional().isIn(["user", "contributor", "admin"]).withMessage("Invalid user role"),
     body("isActive").optional().isBoolean().withMessage("isActive must be boolean"),
   ],
   validate,

@@ -16,7 +16,7 @@ function toCategoryPayload(input: Partial<CategoryInput>) {
 }
 
 export async function listCategories(): Promise<Category[]> {
-  const data = await apiRequest<{ categories: Category[] }>("/categories");
+  const data = await apiRequest<{ categories: Category[] }>("/categories", { cache: "no-store" });
   return data.categories.map(mapCategory);
 }
 

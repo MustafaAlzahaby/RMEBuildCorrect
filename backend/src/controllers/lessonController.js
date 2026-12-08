@@ -124,6 +124,7 @@ const createLesson = asyncHandler(async (req, res) => {
 
 const updateLesson = asyncHandler(async (req, res) => {
   const patch = pickLessonFields(req.body);
+  if (req.body.removePdf === true) patch.pdfUrl = "";
 
   if (patch.slug) {
     patch.slug = createSlug(patch.slug);

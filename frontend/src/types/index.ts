@@ -1,6 +1,6 @@
 // Shared TypeScript domain types. These mirror the shape of the future REST API.
 
-export type UserRole = "user" | "admin";
+export type UserRole = "user" | "contributor" | "admin";
 
 export interface User {
   id: string;

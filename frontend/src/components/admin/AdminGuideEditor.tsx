@@ -99,13 +99,14 @@ export function AdminGuideEditor({
     images: [],
   });
   const [dirty, setDirty] = useState(false);
+  const [removePdf, setRemovePdf] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const section = categories.find((item) => item.id === form.categoryId);
   const division = parentOf(categories, section);
   const contentCount =
     textBlocks.filter(({ key }) => form[key].trim()).length +
-    Number(Boolean(files.pdf.length || initial?.pdfUrl)) +
+    Number(Boolean(files.pdf.length || (initial?.pdfUrl && !removePdf))) +
     Number(Boolean(files.video.length || initial?.videoUrl)) +
     Number(Boolean(files.images.length || initial?.images.length));
 
@@ -184,6 +185,7 @@ export function AdminGuideEditor({
       return;
     }
     setFiles((current) => ({ ...current, [key]: next }));
+    if (key === "pdf") setRemovePdf(false);
     markDirty();
   }
   async function submit(event: FormEvent) {
@@ -200,7 +202,7 @@ export function AdminGuideEditor({
       document.getElementById("guide-section")?.focus();
       return;
     }
-    if (!contentCount) {
+    if (!contentCount && !removePdf) {
       setError(
         "Add at least one instruction, document, video, photo, or other content block before saving.",
       );
@@ -216,6 +218,7 @@ export function AdminGuideEditor({
         pdfUrl: initial?.pdfUrl ?? "",
         images: initial?.images ?? [],
         pdfFile: files.pdf[0] ?? null,
+        removePdf,
         videoFile: files.video[0] ?? null,
         imageFiles: files.images,
       });
@@ -371,7 +374,22 @@ export function AdminGuideEditor({
                         : "Add up to 20 reference photos. The first photo becomes the guide cover."}
                   </p>
                   {key === "pdf" && initial?.pdfUrl && (
-                    <ExistingFile href={initial.pdfUrl} label="View current PDF" />
+                    <div className="space-y-3">
+                      <ExistingFile href={initial.pdfUrl} label="Review current PDF" />
+                      <label className="flex items-center gap-2 text-sm font-medium">
+                        <input
+                          type="checkbox"
+                          checked={removePdf}
+                          onChange={(event) => {
+                            setRemovePdf(event.target.checked);
+                            if (event.target.checked)
+                              setFiles((current) => ({ ...current, pdf: [] }));
+                            markDirty();
+                          }}
+                        />
+                        Remove current PDF when saving
+                      </label>
+                    </div>
                   )}
                   {key === "video" && initial?.videoUrl && (
                     <ExistingFile href={initial.videoUrl} label="View current video" />
@@ -397,7 +415,7 @@ export function AdminGuideEditor({
                   )}
                   {(
                     key === "pdf"
-                      ? initial?.pdfUrl
+                      ? initial?.pdfUrl && !removePdf
                       : key === "video"
                         ? initial?.videoUrl
                         : initial?.images.length

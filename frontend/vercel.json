@@ -7,7 +7,7 @@
       "destination": "https://rme-build-correct-api.vercel.app/api/:path*"
     },
     {
-      "source": "/:page(login|register|verify-email|dashboard|admin)",
+      "source": "/:page(login|register|verify-email|dashboard|admin|submissions)",
       "destination": "/index.html"
     },
     { "source": "/library/:path*", "destination": "/index.html" },

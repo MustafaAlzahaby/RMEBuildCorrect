@@ -12,12 +12,16 @@ import { LessonPage } from "@/routes/lessons.$id";
 import { LibraryPage } from "@/routes/library";
 import { LoginPage } from "@/routes/login";
 import { RegisterPage } from "@/routes/register";
+import { SubmissionsPage } from "@/routes/submissions";
+import { SubdivisionGuidePage } from "@/routes/subdivision-guide";
 import { VerifyEmailPage } from "@/routes/verify-email";
 import { AuthProvider } from "@/context/AuthContext";
+import { SubmissionActivityProvider } from "@/context/SubmissionActivityProvider";
 import { Footer } from "@/components/Footer";
 import { Navbar } from "@/components/Navbar";
 import { GuestOnlyRoute, ProtectedRoute } from "@/components/ProtectedRoute";
 import { Toaster } from "@/components/ui/sonner";
+import { submissionFeedbackToasterId } from "@/components/ui/submission-feedback";
 import { reportLovableError } from "@/lib/lovable-error-reporting";
 
 class AppErrorBoundary extends React.Component<
@@ -96,82 +100,115 @@ function App() {
   return (
     <BrowserRouter>
       <AuthProvider>
-        <div className="flex min-h-screen flex-col">
-          <Navbar />
-          <main className="flex-1">
-            <Routes>
-              <Route path="/" element={<HomePage />} />
-              <Route
-                path="/library/concrete-footings/references"
-                element={
-                  <ProtectedRoute>
-                    <ConcreteFootingReferencesPage />
-                  </ProtectedRoute>
-                }
-              />
-              <Route
-                path="/library"
-                element={
-                  <ProtectedRoute>
-                    <LibraryPage />
-                  </ProtectedRoute>
-                }
-              />
-              <Route
-                path="/library/concrete-footings"
-                element={
-                  <ProtectedRoute>
-                    <ConcreteFootingWorkspace />
-                  </ProtectedRoute>
-                }
-              />
-              <Route
-                path="/lessons/:id"
-                element={
-                  <ProtectedRoute>
-                    <LessonPage />
-                  </ProtectedRoute>
-                }
-              />
-              <Route
-                path="/dashboard"
-                element={
-                  <ProtectedRoute>
-                    <DashboardPage />
-                  </ProtectedRoute>
-                }
-              />
-              <Route
-                path="/admin"
-                element={
-                  <ProtectedRoute requireAdmin>
-                    <AdminPage />
-                  </ProtectedRoute>
-                }
-              />
-              <Route
-                path="/login"
-                element={
-                  <GuestOnlyRoute>
-                    <LoginPage />
-                  </GuestOnlyRoute>
-                }
-              />
-              <Route
-                path="/register"
-                element={
-                  <GuestOnlyRoute>
-                    <RegisterPage />
-                  </GuestOnlyRoute>
-                }
-              />
-              <Route path="/verify-email" element={<VerifyEmailPage />} />
-              <Route path="*" element={<NotFoundPage />} />
-            </Routes>
-          </main>
-          <Footer />
-        </div>
-        <Toaster />
+        <SubmissionActivityProvider>
+          <div className="flex min-h-screen flex-col">
+            <Navbar />
+            <main className="flex-1">
+              <Routes>
+                <Route path="/" element={<HomePage />} />
+                <Route
+                  path="/library/concrete-footings/references"
+                  element={
+                    <ProtectedRoute>
+                      <ConcreteFootingReferencesPage />
+                    </ProtectedRoute>
+                  }
+                />
+                <Route
+                  path="/library"
+                  element={
+                    <ProtectedRoute>
+                      <LibraryPage />
+                    </ProtectedRoute>
+                  }
+                />
+                <Route
+                  path="/library/concrete-footings"
+                  element={
+                    <ProtectedRoute>
+                      <ConcreteFootingWorkspace />
+                    </ProtectedRoute>
+                  }
+                />
+                <Route
+                  path="/library/subdivisions/:categoryId"
+                  element={
+                    <ProtectedRoute>
+                      <SubdivisionGuidePage />
+                    </ProtectedRoute>
+                  }
+                />
+                <Route
+                  path="/lessons/:id"
+                  element={
+                    <ProtectedRoute>
+                      <LessonPage />
+                    </ProtectedRoute>
+                  }
+                />
+                <Route
+                  path="/dashboard"
+                  element={
+                    <ProtectedRoute>
+                      <DashboardPage />
+                    </ProtectedRoute>
+                  }
+                />
+                <Route
+                  path="/admin"
+                  element={
+                    <ProtectedRoute requireAdmin>
+                      <AdminPage />
+                    </ProtectedRoute>
+                  }
+                />
+                <Route
+                  path="/submissions"
+                  element={
+                    <ProtectedRoute>
+                      <SubmissionsPage />
+                    </ProtectedRoute>
+                  }
+                />
+                <Route
+                  path="/login"
+                  element={
+                    <GuestOnlyRoute>
+                      <LoginPage />
+                    </GuestOnlyRoute>
+                  }
+                />
+                <Route
+                  path="/register"
+                  element={
+                    <GuestOnlyRoute>
+                      <RegisterPage />
+                    </GuestOnlyRoute>
+                  }
+                />
+                <Route path="/verify-email" element={<VerifyEmailPage />} />
+                <Route path="*" element={<NotFoundPage />} />
+              </Routes>
+            </main>
+            <Footer />
+          </div>
+          <Toaster />
+          <Toaster
+            id={submissionFeedbackToasterId}
+            position="top-center"
+            containerAriaLabel="Submission confirmations"
+            className="submission-feedback-toaster"
+            visibleToasts={1}
+            offset={{ top: "50dvh" }}
+            mobileOffset={{ top: "50dvh" }}
+            style={{
+              width: "min(22rem, calc(100vw - 2rem))",
+              left: "50%",
+              right: "auto",
+              transform: "translateX(-50%)",
+            }}
+          />
+        </SubmissionActivityProvider>
       </AuthProvider>
     </BrowserRouter>
   );

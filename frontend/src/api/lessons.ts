@@ -7,6 +7,7 @@ export type LessonFormInput = Omit<Lesson, "id" | "createdAt" | "categoryName"> 
   videoFile?: File | null;
   imageFiles?: FileList | File[] | null;
   pdfFile?: File | null;
+  removePdf?: boolean;
 };
 
 function lessonFormData(input: Partial<LessonFormInput>) {
@@ -36,6 +37,8 @@ function lessonFormData(input: Partial<LessonFormInput>) {
 
   if (input.pdfFile) {
     formData.append("pdf", input.pdfFile);
+  } else if (input.removePdf) {
+    formData.append("removePdf", "true");
   }
 
   Array.from(input.imageFiles ?? []).forEach((file) => {

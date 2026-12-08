@@ -1,4 +1,4 @@
-import { useSearchParams } from "react-router-dom";
+import { Navigate, useSearchParams } from "react-router-dom";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Search, X } from "lucide-react";
 import { Input } from "@/components/ui/input";
@@ -7,9 +7,18 @@ import { GuideCategoryBrowser } from "@/components/GuideCategoryBrowser";
 import { recordDivisionOpen, trackLibraryActivity } from "@/api/libraryActivity";
 import { listCategories } from "@/api/categories";
 import { listLessons } from "@/api/lessons";
-import { isDivision, lessonBelongsToCategory, parentOf } from "@/lib/categories";
+import {
+  categoryPath,
+  isDivision,
+  lessonBelongsToCategory,
+  subdivisionGuidePath,
+} from "@/lib/categories";
 import { matchesGuideQuery } from "@/lib/guide-search";
+import { watchCatalog } from "@/lib/catalog-refresh";
 import type { Category, Lesson } from "@/types";
+import { useSubdivisionPdfs } from "@/hooks/use-subdivision-pdfs";
+import { subdivisionPdfTabs } from "@/api/subdivisionPdfs";
+import { SubdivisionContentTabs } from "@/components/SubdivisionContentTabs";
 
 export function LibraryPage() {
   const [searchParams, setSearchParams] = useSearchParams();
@@ -19,24 +28,44 @@ export function LibraryPage() {
   const [guides, setGuides] = useState<Lesson[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const selectedCategory = categories.find((item) => item.id === category);
+  const selectedSection = selectedCategory?.parentId ? selectedCategory : undefined;
+  const nestedGuide = !query.trim() && categoryPath(categories, selectedSection).length > 2;
+  const {
+    documents: subdivisionPdfs,
+    error: pdfError,
+    refresh: refreshPdfs,
+  } = useSubdivisionPdfs(
+    !query.trim() && !nestedGuide && selectedSection ? selectedSection.id : "",
+  );
+  const documentTabs = subdivisionPdfTabs.filter((tab) =>
+    subdivisionPdfs.some((pdf) => pdf.tabs.includes(tab)),
+  );
 
   useEffect(() => {
     let ignore = false;
-    Promise.all([listCategories(), listLessons()])
-      .then(([nextCategories, nextGuides]) => {
-        if (!ignore) {
-          setCategories(nextCategories);
-          setGuides(nextGuides);
-        }
-      })
-      .catch((err) => {
-        if (!ignore) setError(err instanceof Error ? err.message : "Unable to load guides");
-      })
-      .finally(() => {
-        if (!ignore) setLoading(false);
-      });
+    let loaded = false;
+    const stop = watchCatalog(() =>
+      Promise.all([listCategories(), listLessons()])
+        .then(([nextCategories, nextGuides]) => {
+          if (!ignore) {
+            setCategories(nextCategories);
+            setGuides(nextGuides);
+            setError(null);
+            loaded = true;
+          }
+        })
+        .catch((err) => {
+          if (!ignore && !loaded)
+            setError(err instanceof Error ? err.message : "Unable to load guides");
+        })
+        .finally(() => {
+          if (!ignore) setLoading(false);
+        }),
+    );
     return () => {
       ignore = true;
+      stop();
     };
   }, []);
 
@@ -45,8 +74,7 @@ export function LibraryPage() {
   const recordSelection = useCallback(
     (categoryId: string) => {
       const selected = categories.find(({ id }) => id === categoryId);
-      const division =
-        selected && (isDivision(selected) ? selected : parentOf(categories, selected));
+      const [division] = categoryPath(categories, selected);
       const previous = previousSelection.current;
 
       if (division && previous.division !== division.id) {
@@ -66,8 +94,8 @@ export function LibraryPage() {
   );
 
   useEffect(() => {
-    recordSelection(category);
-  }, [category, recordSelection]);
+    if (!nestedGuide) recordSelection(category);
+  }, [category, nestedGuide, recordSelection]);
 
   const results = useMemo(
     () =>
@@ -78,6 +106,10 @@ export function LibraryPage() {
       ),
     [guides, category, categories, query],
   );
+  const count = query.trim()
+    ? results.length
+    : (selectedCategory?.lessonCount ??
+      categories.filter(isDivision).reduce((total, item) => total + item.lessonCount, 0));
 
   function updateFilter(key: string, value: string) {
     if (key === "category") recordSelection(value);
@@ -92,8 +124,12 @@ export function LibraryPage() {
     );
   }
 
+  if (nestedGuide && selectedSection) {
+    return <Navigate to={subdivisionGuidePath(selectedSection.id)} replace />;
+  }
+
   return (
-    <div className="mx-auto w-full max-w-7xl px-4 py-8 sm:px-6 sm:py-12">
+    <div className="page-shell py-8 sm:py-12">
       <header className="mb-6">
         <h1 className="text-3xl font-semibold text-foreground sm:text-4xl">Find a guide</h1>
         <p className="mt-2 text-base text-muted-foreground">Search the job you need to do.</p>
@@ -123,7 +159,6 @@ export function LibraryPage() {
       {!query.trim() && !loading && !error && (
         <GuideCategoryBrowser
           categories={categories}
-          guides={guides}
           value={category}
           onDivisionOpen={(division) => {
             previousSelection.current = { category: division.id, division: division.id };
@@ -137,10 +172,28 @@ export function LibraryPage() {
           onClick={() => updateFilter("category", "")}
           className="mb-6 inline-flex min-h-12 items-center gap-3 rounded-lg border border-border px-4 text-base"
         >
-          Searching in {categories.find((item) => item.id === category)?.name}{" "}
+          Searching in {selectedCategory?.name ?? "selected category"}{" "}
           <X className="h-4 w-4" aria-hidden="true" />
           <span className="sr-only">Clear discipline filter</span>
         </button>
+      )}
+      {selectedSection && documentTabs.length > 0 && (
+        <section aria-label="Subdivision PDFs" className="mb-6 rounded-xl border bg-card p-5">
+          <h2 className="mb-3 text-xl font-semibold">{selectedSection.name} PDFs</h2>
+          <SubdivisionContentTabs
+            key={`${selectedSection.id}/${documentTabs.join("/")}`}
+            name={selectedSection.name}
+            documents={subdivisionPdfs}
+          />
+        </section>
+      )}
+      {pdfError && (
+        <p className="mb-4 text-sm text-muted-foreground" role="status">
+          Subdivision PDFs couldn’t load.{" "}
+          <button type="button" className="underline" onClick={refreshPdfs}>
+            Try again
+          </button>
+        </p>
       )}
       {error ? (
         <div role="alert" className="rounded-xl border border-border bg-card p-5">
@@ -158,23 +211,27 @@ export function LibraryPage() {
           <h2 className="mb-3 text-2xl font-semibold">
             {query.trim()
               ? "Search results"
-              : category
-                ? categories.find((item) => item.id === category)?.name + " guides"
+              : selectedCategory
+                ? `${selectedCategory.name} guides`
                 : "Explore the guides"}
           </h2>
           <p role="status" className="mb-5 text-base text-muted-foreground">
             {loading
               ? "Loading guides…"
-              : `${results.length} guide${results.length === 1 ? "" : "s"}${query.trim() ? " found" : ""}`}
+              : `${count} guide${count === 1 ? "" : "s"}${query.trim() ? " found" : ""}`}
           </p>
-          <div className="grid grid-cols-1 gap-6 md:grid-cols-2 xl:grid-cols-3">
+          <div className="grid grid-cols-1 gap-6 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
             {results.map((guide) => (
               <LessonCard key={guide.id} lesson={guide} />
             ))}
           </div>
           {!loading && results.length === 0 && (
             <div className="rounded-xl border border-border p-6">
-              <p>No guides found. Try another word.</p>
+              <p>
+                {count > 0
+                  ? "Open a subdivision guide above to see its published tabs."
+                  : "No guides found. Try another word."}
+              </p>
               <button
                 type="button"
                 onClick={() => setSearchParams({})}

@@ -45,6 +45,7 @@
   --color-surface: var(--surface);
   --color-surface-elevated: var(--surface-elevated);
   --font-display: "Oswald", "Inter", system-ui, sans-serif;
+  --font-guide: "Barlow", "Inter", system-ui, sans-serif;
   --font-sans: "Inter", system-ui, sans-serif;
 }
 
@@ -158,6 +159,24 @@
   * { border-color: var(--color-border); }
   body { font-family: var(--font-sans); }
   h1, h2, h3, h4 { font-family: var(--font-display); letter-spacing: -0.01em; }
+}
+
+select:where(:not([multiple], [size])) {
+  appearance: none;
+  padding-inline-end: 2.5rem;
+  background-image:
+    linear-gradient(45deg, transparent 43%, currentColor 44% 60%, transparent 61%),
+    linear-gradient(-45deg, transparent 43%, currentColor 44% 60%, transparent 61%);
+  background-position: right 1.125rem center, right 0.75rem center;
+  background-size: 6px 6px;
+  background-repeat: no-repeat;
+}
+
+@utility page-shell {
+  width: 100%;
+  max-width: 112rem;
+  margin-inline: auto;
+  padding-inline: clamp(1rem, 2vw, 2rem);
 }
 
 @utility bg-hero { background: var(--gradient-hero); }
@@ -441,6 +460,36 @@
   .home-card::before {
     transition: none;
   }
+}
+
+@keyframes guide-tab-pulse {
+  0%, 100% { background-color: transparent; }
+  50% { background-color: var(--primary); }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .submission-feedback-mark {
+    animation: submission-mark-in 420ms cubic-bezier(.2,.75,.25,1.2) both;
+  }
+
+  .submission-feedback-mark svg path {
+    stroke-dasharray: 26;
+    animation: submission-check-draw 320ms ease-out 160ms both;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .submission-feedback-toaster [data-sonner-toast] { transition: opacity 120ms ease-out; }
+}
+
+@keyframes submission-mark-in {
+  from { opacity: 0; transform: scale(.76); }
+  to { opacity: 1; transform: scale(1); }
+}
+
+@keyframes submission-check-draw {
+  from { stroke-dashoffset: 26; }
+  to { stroke-dashoffset: 0; }
 }
 
 @keyframes guide-sections-down {

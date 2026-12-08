@@ -31,14 +31,14 @@ export function LessonPage() {
 
   if (loading) {
     return (
-      <div className="container mx-auto px-4 py-20 text-center text-muted-foreground">
+      <div className="page-shell py-20 text-center text-muted-foreground">
         Loading guide…
       </div>
     );
   }
   if (!lesson) {
     return (
-      <div className="container mx-auto px-4 py-20 text-center">
+      <div className="page-shell py-20 text-center">
         <h1 className="font-display text-2xl uppercase tracking-wide">Guide not found</h1>
         <Link to="/library" className="mt-4 inline-block text-primary hover:underline">
           ← Back to library
@@ -66,7 +66,7 @@ export function LessonPage() {
     },
   ];
   return (
-    <div key={lesson.id} className="mx-auto w-full max-w-4xl px-4 py-6 sm:py-10">
+    <div key={lesson.id} className="page-shell py-6 sm:py-10">
       <Link
         to="/library"
         className="inline-flex min-h-11 items-center gap-2 text-sm text-muted-foreground hover:text-foreground"
@@ -241,7 +241,10 @@ export function LessonPage() {
 
 function GuideText({ children }: { children: string }) {
   return (
-    <div className="whitespace-pre-wrap break-words text-base leading-8 text-foreground/90 [unicode-bidi:plaintext]">
+    <div
+      dir="auto"
+      className="w-full whitespace-pre-wrap break-words text-start text-base leading-8 text-foreground/90 [unicode-bidi:plaintext]"
+    >
       {children}
     </div>
   );

@@ -19,8 +19,31 @@ const LEGACY_SLUGS = [
   "lifting-heavy-equipment",
 ];
 
+async function ensureUnitMasonryTestGuide() {
+  const division = await Category.findOne({ code: "04", parentId: null }).select("_id");
+  const section = division && await Category.findOne({
+    code: "04 20 00", parentId: division._id,
+  }).select("_id");
+  if (!section) throw new Error("Unit Masonry is missing. Seed the CSI categories first.");
+
+  const slug = "unit-masonry-installation";
+  await Category.findOneAndUpdate(
+    { slug, parentId: section._id },
+    { $setOnInsert: { slug, parentId: section._id, name: "Unit Masonry Installation" } },
+    { upsert: true, new: true, runValidators: true, setDefaultsOnInsert: true },
+  );
+  return slug;
+}
+
 async function seedCategories() {
-  await mongoose.connect(env.MONGODB_URI);
+  await mongoose.connect(env.MONGODB_URI, { serverSelectionTimeoutMS: 5000 });
+
+  if (process.argv.includes("--unit-masonry-test-only")) {
+    await ensureUnitMasonryTestGuide();
+    console.log("Unit Masonry → Unit Masonry Installation is ready.");
+    await mongoose.disconnect();
+    return;
+  }
 
   const keepSlugs = new Set();
 
@@ -57,6 +80,8 @@ async function seedCategories() {
       );
     }
   }
+
+  keepSlugs.add(await ensureUnitMasonryTestGuide());
 
   const stale = await Category.find({
     $or: [{ slug: { $in: LEGACY_SLUGS } }, { slug: { $nin: [...keepSlugs] } }],

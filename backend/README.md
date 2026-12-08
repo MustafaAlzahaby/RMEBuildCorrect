@@ -48,6 +48,7 @@ verification links.
 - Auth uses JWTs stored in HTTP-only cookies.
 - Registration and login reject emails outside `@rowad-rme.com` at the controller level.
 - Lesson uploads use Multer memory storage and stream files to a private S3 bucket.
+- Subdivision and contributor PDFs support uploads up to 25 MB. On Vercel the browser uploads directly to S3 using a temporary signed URL. Allow `PUT` and the `Content-Type` header in the bucket CORS configuration for the frontend origin. The API storage identity needs `s3:PutObject`, `s3:GetObject`, and `s3:DeleteObject` for `subdivision-pdf-staging/*`, `subdivision-pdfs/*`, and `submission-pdfs/*`. Keep submission objects private and set a short expiration rule on `subdivision-pdf-staging/` to clear abandoned uploads.
 - Lesson asset fields store S3 object keys in MongoDB. API reads return fresh one-hour pre-signed URLs for video, images, and PDFs.
 - CORS allows only `FRONTEND_ORIGIN` and includes credentials for cookie auth.
 

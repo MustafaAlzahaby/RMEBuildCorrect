@@ -73,6 +73,7 @@ router.put(
   [
     param("id").isMongoId().withMessage("Valid guide id is required"),
     body("title").optional().trim().isLength({ min: 2 }).withMessage("Title is too short"),
+    body("removePdf").optional().isBoolean().toBoolean(),
     body("slug").optional().trim().isLength({ min: 2 }).withMessage("Slug is too short"),
     body("categoryId").optional().isMongoId().withMessage("Valid category id is required"),
     body("description").optional().isString(),

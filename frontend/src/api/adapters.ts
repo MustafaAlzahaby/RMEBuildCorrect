@@ -33,7 +33,7 @@ type ApiUser = {
   id: string;
   name: string;
   email: string;
-  role: "user" | "admin";
+  role: User["role"];
   isVerified?: boolean;
   verified?: boolean;
   isActive?: boolean;

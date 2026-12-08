@@ -1,5 +1,24 @@
+import type { ReactElement } from "react";
 import type { Category } from "@/types";
 import { categoryLabel, childrenOf, isDivision } from "@/lib/categories";
+
+function subsectionOptions(
+  categories: Category[],
+  parentId: string,
+  parentLabel = "",
+): ReactElement[] {
+  return childrenOf(categories, parentId).flatMap((section) => {
+    const label = parentLabel
+      ? `${parentLabel} / ${categoryLabel(section)}`
+      : categoryLabel(section);
+    return [
+      <option key={section.id} value={section.id}>
+        {label}
+      </option>,
+      ...subsectionOptions(categories, section.id, label),
+    ];
+  });
+}
 
 export function AdminSectionSelect({
   categories,
@@ -33,11 +52,7 @@ export function AdminSectionSelect({
       {legacy && <option value={legacy.id}>{categoryLabel(legacy)} (current location)</option>}
       {categories.filter(isDivision).map((division) => (
         <optgroup key={division.id} label={categoryLabel(division)}>
-          {childrenOf(categories, division.id).map((section) => (
-            <option key={section.id} value={section.id}>
-              {categoryLabel(section)}
-            </option>
-          ))}
+          {subsectionOptions(categories, division.id)}
         </optgroup>
       ))}
     </select>

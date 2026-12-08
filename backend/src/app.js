@@ -60,7 +60,7 @@ if (env.NODE_ENV === "production" && !env.IS_VERCEL_DEPLOYMENT) {
   const frontendDist = path.resolve(__dirname, "../../frontend/dist");
   app.use(express.static(frontendDist, { index: false }));
   app.get(
-    ["/", "/login", "/register", "/verify-email", "/dashboard", "/admin", "/library", "/library/*", "/lessons/:id"],
+    ["/", "/login", "/register", "/verify-email", "/dashboard", "/admin", "/submissions", "/library", "/library/*", "/lessons/:id"],
     (_req, res, next) => {
       res.sendFile(path.join(frontendDist, "index.html"), (error) => {
         if (error?.code === "ENOENT") return next();

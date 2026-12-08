@@ -8,6 +8,7 @@
     "create-admin": "node scripts/createAdmin.js",
     "check-email": "node scripts/checkEmail.js",
     "seed-categories": "node scripts/seedCategories.js",
+    "seed-unit-masonry-test": "node scripts/seedCategories.js --unit-masonry-test-only",
     "seed-library-demo": "node scripts/seedLibraryDemo.js",
     "dev": "nodemon src/server.js",
     "start": "node src/server.js",

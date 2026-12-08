@@ -1,5 +1,9 @@
 import type { Category } from "@/types";
 
+export function subdivisionGuidePath(categoryId: string) {
+  return `/library/subdivisions/${encodeURIComponent(categoryId)}`;
+}
+
 export function isDivision(category: Category) {
   return !category.parentId;
 }
@@ -13,6 +17,16 @@ export function childrenOf(categories: Category[], parentId: string) {
 export function parentOf(categories: Category[], category?: Category | null) {
   if (!category?.parentId) return undefined;
   return categories.find((item) => item.id === category.parentId);
+}
+
+export function categoryPath(categories: Category[], category?: Category) {
+  const path: Category[] = [];
+  const visited = new Set<string>();
+  for (let node = category; node && !visited.has(node.id); node = parentOf(categories, node)) {
+    visited.add(node.id);
+    path.unshift(node);
+  }
+  return path;
 }
 
 export function categoryLabel(category: Category) {
@@ -40,5 +54,6 @@ export function lessonBelongsToCategory(
 ) {
   if (!selectedCategoryId) return true;
   if (lessonCategoryId === selectedCategoryId) return true;
-  return childrenOf(categories, selectedCategoryId).some((child) => child.id === lessonCategoryId);
+  const category = categories.find(({ id }) => id === lessonCategoryId);
+  return categoryPath(categories, category).some(({ id }) => id === selectedCategoryId);
 }

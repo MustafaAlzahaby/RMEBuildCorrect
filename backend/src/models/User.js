@@ -20,7 +20,7 @@ const userSchema = new mongoose.Schema(
     },
     role: {
       type: String,
-      enum: ["user", "admin"],
+      enum: ["user", "contributor", "admin"],
       default: "user",
     },
     isVerified: {
@@ -41,6 +41,7 @@ const userSchema = new mongoose.Schema(
       type: Boolean,
       default: true,
     },
+    submissionUpdatesSeenAt: { type: Date, select: false },
   },
   {
     timestamps: { createdAt: true, updatedAt: false },

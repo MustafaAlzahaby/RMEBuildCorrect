@@ -8,11 +8,12 @@ import { listCategories } from "@/api/categories";
 import { listLessons } from "@/api/lessons";
 import { getViewHistory } from "@/api/progress";
 import { useAuth } from "@/context/AuthContext";
-import { lessonBelongsToCategory } from "@/lib/categories";
+import { isDivision, lessonBelongsToCategory } from "@/lib/categories";
+import { watchCatalog } from "@/lib/catalog-refresh";
 import { matchesGuideQuery } from "@/lib/guide-search";
 import type { Category, Lesson, ViewHistoryEntry } from "@/types";
 import { GuideCategoryBrowser } from "@/components/GuideCategoryBrowser";
-import footingPhoto from "@/data/concrete-footings/photos/image5.jpeg";
+import footingPhoto from "@/data/concrete-footings/footing-cover.jpg";
 
 export function DashboardPage() {
   return (
@@ -36,26 +37,36 @@ function DashboardContent() {
     if (!user) return;
 
     let cancelled = false;
+    let loaded = false;
     setError(null);
 
-    Promise.all([listCategories(), listLessons(), getViewHistory()])
-      .then(([nextCategories, nextGuides, nextHistory]) => {
-        if (!cancelled) {
-          setCategories(nextCategories);
-          setGuides(nextGuides);
-          setHistory(nextHistory);
-          setLoading(false);
-        }
+    const stop = watchCatalog(() =>
+      Promise.all([listCategories(), listLessons()])
+        .then(([nextCategories, nextGuides]) => {
+          if (!cancelled) {
+            setCategories(nextCategories);
+            setGuides(nextGuides);
+            setError(null);
+            loaded = true;
+            setLoading(false);
+          }
+        })
+        .catch((err) => {
+          if (!cancelled && !loaded) {
+            setError(err instanceof Error ? err.message : "Unable to load your guide");
+            setLoading(false);
+          }
+        }),
+    );
+    void getViewHistory()
+      .then((nextHistory) => {
+        if (!cancelled) setHistory(nextHistory);
       })
-      .catch((err) => {
-        if (!cancelled) {
-          setError(err instanceof Error ? err.message : "Unable to load your guide");
-          setLoading(false);
-        }
-      });
+      .catch(() => {});
 
     return () => {
       cancelled = true;
+      stop();
     };
   }, [user]);
 
@@ -83,10 +94,15 @@ function DashboardContent() {
   const publishedPilot = guides.find((guide) =>
     /^plain concrete\s*(?:\(pc\)\s*)?footings\s*(?:&|and)\s*raft$/i.test(guide.title.trim()),
   );
+  const activeCategory = categories.find(({ id }) => id === selectedCategory);
+  const count = query.trim()
+    ? filteredGuides.length
+    : (activeCategory?.lessonCount ??
+      categories.filter(isDivision).reduce((total, item) => total + item.lessonCount, 0));
 
   if (error) {
     return (
-      <div className="container mx-auto px-4 py-20 text-center">
+      <div className="page-shell py-20 text-center">
         <p className="text-destructive">{error}</p>
         <p className="mt-2 text-sm text-muted-foreground">Please refresh the page and try again.</p>
       </div>
@@ -95,14 +111,14 @@ function DashboardContent() {
 
   if (!user || loading) {
     return (
-      <div className="container mx-auto px-4 py-20 text-center text-muted-foreground">
+      <div className="page-shell py-20 text-center text-muted-foreground">
         Loading your field guide…
       </div>
     );
   }
 
   return (
-    <div className="mx-auto w-full max-w-7xl px-4 py-8 sm:px-6 sm:py-12">
+    <div className="page-shell py-8 sm:py-12">
       <header className="mb-6 rounded-xl border bg-card p-6 sm:p-9">
         <p className="mb-2 text-sm text-muted-foreground">Hi, {user.name.split(" ")[0]}</p>
         <h1 className="text-3xl font-semibold text-foreground sm:text-4xl">
@@ -136,7 +152,7 @@ function DashboardContent() {
         </div>
       </div>
       {!query.trim() && !selectedCategory && (
-        <section className="mb-10 grid overflow-hidden rounded-xl border bg-card md:grid-cols-[1fr_20rem]">
+        <section className="mb-10 grid overflow-hidden rounded-xl border bg-card md:grid-cols-[2fr_1fr]">
           <div className="space-y-3 p-6">
             <h2 className="text-sm font-semibold text-primary">Featured Construction Guide</h2>
             <p className="text-2xl font-semibold">Plain Concrete (PC) Footings &amp; Raft</p>
@@ -160,15 +176,14 @@ function DashboardContent() {
           </div>
           <img
             src={footingPhoto}
-            alt="Reference photo from the concrete footings guide"
-            className="h-48 w-full object-cover md:h-full"
+            alt="Engineers and workers surveying concrete footings with a tripod-mounted instrument"
+            className="h-48 w-full object-cover md:h-64"
           />
         </section>
       )}
       {!query.trim() && (
         <GuideCategoryBrowser
           categories={categories}
-          guides={guides}
           value={selectedCategory ?? ""}
           onChange={(value) => setSelectedCategory(value || null)}
         />
@@ -204,22 +219,26 @@ function DashboardContent() {
         <h2 className="mb-3 text-2xl font-semibold">
           {query.trim()
             ? "Search results"
-            : selectedCategory
-              ? categories.find((category) => category.id === selectedCategory)?.name + " guides"
+            : activeCategory
+              ? `${activeCategory.name} guides`
               : "Explore the guides"}
         </h2>
         <p role="status" className="mb-5 text-base text-muted-foreground">
-          {filteredGuides.length} guide{filteredGuides.length === 1 ? "" : "s"}
+          {count} guide{count === 1 ? "" : "s"}
           {query.trim() ? " found" : ""}
         </p>
-        <div className="grid grid-cols-1 gap-6 md:grid-cols-2 xl:grid-cols-3">
+        <div className="grid grid-cols-1 gap-6 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
           {filteredGuides.map((guide) => (
             <LessonCard key={guide.id} lesson={guide} />
           ))}
         </div>
         {filteredGuides.length === 0 && (
           <div className="rounded-xl border border-border p-6">
-            <p>No guides found. Try another word.</p>
+            <p>
+              {count > 0
+                ? "Open a subdivision guide above to see its published tabs."
+                : "No guides found. Try another word."}
+            </p>
             <button
               type="button"
               onClick={() => {

@@ -1,5 +1,6 @@
-import { useEffect, useState, type FormEvent } from "react";
-import { BookOpen, FolderKanban, Pencil, Plus, Shield, Trash2, Users } from "lucide-react";
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
+import { BookOpen, ClipboardCheck, FolderKanban, Plus, Shield, Users } from "lucide-react";
+import { useSearchParams } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -33,11 +34,15 @@ import { Badge } from "@/components/ui/badge";
 import { ProtectedRoute } from "@/components/ProtectedRoute";
 import { listCategories, createCategory, updateCategory, deleteCategory } from "@/api/categories";
 import { AdminGuides } from "@/components/admin/AdminGuides";
+import { AdminCategoryTree } from "@/components/admin/AdminCategoryTree";
 import { listUsers, setUserActive, updateUserRole, type AdminUser } from "@/api/users";
 import { UserActivityDialog } from "@/components/admin/UserActivityDialog";
 import { categoryLabel } from "@/lib/categories";
 import type { Category, User, UserRole } from "@/types";
 import { toast } from "sonner";
+import { AdminSubmissionReview } from "@/routes/submissions";
+import { useSubmissionActivity } from "@/hooks/use-submission-activity";
+import { watchCatalog } from "@/lib/catalog-refresh";
 
 export function AdminPage() {
   return (
@@ -48,8 +53,16 @@ export function AdminPage() {
 }
 
 function AdminContent() {
+  const { count } = useSubmissionActivity();
+  const [params, setParams] = useSearchParams();
+  const tab = params.get("tab");
+  const activeTab =
+    tab === "categories" || tab === "users" || tab === "submissions" ? tab : "lessons";
+  const selectedSection = params.get("section") ?? "";
+  const selectedPdfScope = params.get("pdf") ?? "";
+
   return (
-    <div className="container mx-auto px-4 py-8">
+    <div className="page-shell py-8">
       <header className="mb-6 flex items-center gap-3">
         <div className="flex h-10 w-10 items-center justify-center rounded-md bg-primary-gradient">
           <Shield className="h-5 w-5 text-primary-foreground" />
@@ -64,10 +77,14 @@ function AdminContent() {
         </div>
       </header>
 
-      <Tabs defaultValue="lessons" className="flex flex-col gap-6 md:flex-row">
+      <Tabs
+        value={activeTab}
+        onValueChange={(value) => setParams({ tab: value })}
+        className="flex flex-col gap-6 md:flex-row"
+      >
         <TabsList
           aria-label="Administration"
-          className="flex h-auto w-full flex-row gap-1 bg-surface p-1 md:w-56 md:self-start md:flex-col md:items-stretch"
+          className="flex h-auto w-full flex-row flex-wrap gap-1 bg-surface p-1 md:w-56 md:self-start md:flex-col md:items-stretch"
         >
           <TabsTrigger value="lessons" className="min-h-12 justify-start gap-2">
             <BookOpen className="h-4 w-4" /> Guides
@@ -78,6 +95,17 @@ function AdminContent() {
           <TabsTrigger value="users" className="min-h-12 justify-start gap-2">
             <Users className="h-4 w-4" /> Users
           </TabsTrigger>
+          <TabsTrigger value="submissions" className="min-h-12 justify-start gap-2">
+            <ClipboardCheck className="h-4 w-4" /> Submissions
+            {count > 0 && (
+              <span
+                aria-label={`${count} pending submissions`}
+                className="ms-auto inline-grid h-5 min-w-5 place-items-center rounded-full bg-red-600 px-1.5 text-[11px] font-semibold leading-none text-white tabular-nums"
+              >
+                {count > 99 ? "99+" : count}
+              </span>
+            )}
+          </TabsTrigger>
         </TabsList>
 
         <div className="min-w-0 flex-1">
@@ -85,10 +113,17 @@ function AdminContent() {
             <CategoriesAdmin />
           </TabsContent>
           <TabsContent value="lessons">
-            <AdminGuides />
+            <AdminGuides
+              key={`${selectedSection}/${selectedPdfScope}`}
+              initialSection={selectedSection}
+              initialPdfScope={selectedPdfScope}
+            />
           </TabsContent>
           <TabsContent value="users">
             <UsersAdmin />
+          </TabsContent>
+          <TabsContent value="submissions">
+            <AdminSubmissionReview />
           </TabsContent>
         </div>
       </Tabs>
@@ -103,15 +138,34 @@ function CategoriesAdmin() {
   const [editing, setEditing] = useState<Category | null>(null);
   const [open, setOpen] = useState(false);
 
-  const refresh = () =>
-    listCategories()
-      .then(setItems)
-      .catch((error) =>
-        toast.error(error instanceof Error ? error.message : "Could not load categories"),
-      );
-  useEffect(() => {
-    refresh();
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState("");
+  const request = useRef(0);
+  const loaded = useRef(false);
+
+  const refresh = useCallback(async () => {
+    const current = ++request.current;
+    try {
+      const categories = await listCategories();
+      if (current !== request.current) return;
+      loaded.current = true;
+      setItems(categories);
+      setLoadError("");
+    } catch (error) {
+      if (current === request.current && !loaded.current) {
+        setLoadError(error instanceof Error ? error.message : "Could not load categories");
+      }
+    } finally {
+      if (current === request.current) setLoading(false);
+    }
   }, []);
+  useEffect(() => {
+    const stop = watchCatalog(refresh);
+    return () => {
+      stop();
+      request.current += 1;
+    };
+  }, [refresh]);
 
   const onSubmit = async (data: Omit<Category, "id" | "lessonCount">) => {
     if (editing) {
@@ -153,55 +207,42 @@ function CategoriesAdmin() {
           </DialogContent>
         </Dialog>
       </div>
-      <Table>
-        <TableHeader>
-          <TableRow>
-            <TableHead>Code</TableHead>
-            <TableHead>Name</TableHead>
-            <TableHead className="hidden md:table-cell">Parent</TableHead>
-            <TableHead>Guides</TableHead>
-            <TableHead className="w-24 text-right">Actions</TableHead>
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          {items.map((c) => (
-            <TableRow key={c.id}>
-              <TableCell className="font-mono text-xs font-semibold text-primary">
-                {c.code || "—"}
-              </TableCell>
-              <TableCell className="font-medium">{c.name}</TableCell>
-              <TableCell className="hidden text-muted-foreground md:table-cell">
-                {items.find((item) => item.id === c.parentId)?.name ?? "Division"}
-              </TableCell>
-              <TableCell>{c.lessonCount}</TableCell>
-              <TableCell className="text-right">
-                <Button
-                  size="icon"
-                  variant="ghost"
-                  onClick={() => {
-                    setEditing(c);
-                    setOpen(true);
-                  }}
-                >
-                  <Pencil className="h-4 w-4" />
-                </Button>
-                <Button
-                  size="icon"
-                  variant="ghost"
-                  onClick={async () => {
-                    if (!confirm(`Delete "${c.name}"?`)) return;
-                    await deleteCategory(c.id);
-                    toast.success("Deleted");
-                    refresh();
-                  }}
-                >
-                  <Trash2 className="h-4 w-4 text-destructive" />
-                </Button>
-              </TableCell>
-            </TableRow>
-          ))}
-        </TableBody>
-      </Table>
+      <div className="p-3 sm:p-5">
+        {loading ? (
+          <p role="status" className="p-3 text-sm text-muted-foreground">
+            Loading categories…
+          </p>
+        ) : loadError ? (
+          <p role="alert" className="p-3 text-sm">
+            {loadError}{" "}
+            <button type="button" className="underline" onClick={() => void refresh()}>
+              Try again
+            </button>
+          </p>
+        ) : items.length ? (
+          <AdminCategoryTree
+            categories={items}
+            onEdit={(category) => {
+              setEditing(category);
+              setOpen(true);
+            }}
+            onDelete={async (category) => {
+              if (!window.confirm(`Delete "${category.name}"?`)) return;
+              try {
+                await deleteCategory(category.id);
+                toast.success("Category deleted");
+                await refresh();
+              } catch (error) {
+                toast.error(
+                  error instanceof Error ? error.message : "Could not delete the category",
+                );
+              }
+            }}
+          />
+        ) : (
+          <p className="p-3 text-sm text-muted-foreground">No categories yet.</p>
+        )}
+      </div>
     </div>
   );
 }
@@ -222,7 +263,9 @@ function CategoryForm({
   const [description, setDescription] = useState(initial?.description ?? "");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
-  const parents = categories.filter((item) => !item.parentId && item.id !== initial?.id);
+  const parents = categories.filter(
+    (item) => item.id !== initial?.id && (!item.parentId || item.id === initial?.parentId),
+  );
   async function submit(event: FormEvent) {
     event.preventDefault();
     if (saving) return;
@@ -250,7 +293,7 @@ function CategoryForm({
       </p>
       <fieldset disabled={saving} className="space-y-4">
         <div>
-          <Label htmlFor="category-parent">Parent division</Label>
+          <Label htmlFor="category-parent">Parent category</Label>
           <Select
             value={parentId || "none"}
             onValueChange={(value) => setParentId(value === "none" ? "" : value)}
@@ -413,8 +456,8 @@ function UsersAdmin() {
               ))}
             </dl>
             <p className="text-sm text-muted-foreground">
-              The totals here cover published guides. Open View activity for library browsing,
-              tab selections, and file actions.
+              The totals here cover published guides. Open View activity for library browsing, tab
+              selections, and file actions.
             </p>
             <Input
               aria-label="Find a user"
@@ -458,6 +501,7 @@ function UsersAdmin() {
                   </SelectTrigger>
                   <SelectContent>
                     <SelectItem value="user">User</SelectItem>
+                    <SelectItem value="contributor">Contributor</SelectItem>
                     <SelectItem value="admin">Admin</SelectItem>
                   </SelectContent>
                 </Select>

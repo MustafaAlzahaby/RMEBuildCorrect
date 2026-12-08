@@ -22,9 +22,11 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { initials } from "@/utils";
+import { useSubmissionActivity } from "@/hooks/use-submission-activity";
 
 export function Navbar() {
   const { user, isAuthenticated, isAdmin, logout } = useAuth();
+  const { count } = useSubmissionActivity();
   const navigate = useNavigate();
   const [open, setOpen] = useState(false);
 
@@ -70,6 +72,26 @@ export function Navbar() {
           Guides
         </NavLink>
       )}
+      {user?.role === "contributor" && (
+        <NavLink
+          to="/submissions"
+          onClick={() => setOpen(false)}
+          className={({ isActive }) =>
+            `text-sm font-medium transition-colors ${isActive ? "text-primary" : "text-foreground/80 hover:text-foreground"}`
+          }
+        >
+          <span className="relative inline-block">
+            My submissions
+            {count > 0 && (
+              <span
+                role="img"
+                aria-label="New submission decisions"
+                className="absolute -top-1.5 -end-1 size-2 rounded-full bg-red-500"
+              />
+            )}
+          </span>
+        </NavLink>
+      )}
       {isAdmin && (
         <NavLink
           to="/admin"
@@ -80,7 +102,16 @@ export function Navbar() {
             }`
           }
         >
-          Admin
+          <span className="relative inline-block">
+            Admin
+            {count > 0 && (
+              <span
+                role="img"
+                aria-label="Pending submissions"
+                className="absolute -top-1.5 -end-1 size-2 rounded-full bg-red-500"
+              />
+            )}
+          </span>
         </NavLink>
       )}
     </>
@@ -88,7 +119,7 @@ export function Navbar() {
 
   return (
     <header className="sticky top-0 z-40 w-full border-b border-border/60 bg-sidebar/95 backdrop-blur supports-[backdrop-filter]:bg-sidebar/80">
-      <div className="container mx-auto flex h-16 items-center justify-between px-4">
+      <div className="page-shell flex h-16 items-center justify-between">
         <Link to={isAuthenticated ? "/dashboard" : "/"} className="flex items-center gap-2">
           <div className="flex h-9 w-9 items-center justify-center rounded-md bg-primary-gradient shadow-red-glow">
             <HardHat className="h-5 w-5 text-primary-foreground" />
@@ -195,7 +226,7 @@ export function Navbar() {
           <nav
             id="mobile-navigation"
             aria-label="Mobile navigation"
-            className="container mx-auto flex flex-col gap-1 px-4 py-3 [&>a]:flex [&>a]:min-h-11 [&>a]:items-center"
+            className="page-shell flex flex-col gap-1 py-3 [&>a]:flex [&>a]:min-h-11 [&>a]:items-center"
           >
             {navLinks}
           </nav>
