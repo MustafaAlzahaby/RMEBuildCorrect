@@ -57,7 +57,7 @@ export function mergePdfs(rows: SubdivisionPdf[], includeFootingDefaults: boolea
     const previous = pdfs.get(row.id);
     const uploadedUrl = row.previewPath ? apiUrl(row.previewPath) : row.url;
     const url = uploadedUrl ?? previous?.url;
-    if ((!url && !row.content) || !row.title) continue;
+    if ((!url && !row.content && !row.bundle) || !row.title) continue;
     const tabs = row.tabs?.length ? row.tabs : (previous?.tabs ?? ["Reference Library"]);
     pdfs.set(row.id, {
       id: row.id,
@@ -65,6 +65,8 @@ export function mergePdfs(rows: SubdivisionPdf[], includeFootingDefaults: boolea
       filename: row.filename ?? previous?.filename ?? "document.pdf",
       url,
       content: row.content,
+      bundle: row.bundle,
+      submissionId: row.submissionId,
       tabs,
       replaced: Boolean(uploadedUrl),
       titleEdited: Boolean(previous && previous.title !== row.title),

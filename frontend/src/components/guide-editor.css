@@ -1,0 +1,57 @@
+.guide-copy {
+  line-height: 1.75;
+  overflow-wrap: anywhere;
+}
+.guide-copy p,
+.guide-copy li,
+.guide-copy h2,
+.guide-copy h3 {
+  unicode-bidi: plaintext;
+  text-align: start;
+}
+.guide-copy p + p {
+  margin-top: 0.6rem;
+}
+.guide-copy h2,
+.guide-copy h3 {
+  font-weight: 650;
+  margin: 0.8em 0 0.35em;
+  font-size: 1.35rem;
+}
+.guide-copy h3 {
+  font-size: 1.1rem;
+}
+.guide-copy ul,
+.guide-copy ol {
+  padding-inline-start: 1.75rem;
+  list-style: disc;
+}
+.guide-copy ol {
+  list-style: decimal;
+}
+.guide-copy table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 1rem 0;
+}
+.guide-copy :is(th, td) {
+  border: 1px solid var(--border, #bbb);
+  padding: 0.5rem;
+  min-width: 5rem;
+}
+.guide-copy th,
+.guide-copy .selectedCell {
+  background: var(--muted, #eee);
+}
+.guide-copy blockquote {
+  border-inline-start: 3px solid var(--primary);
+  padding-inline-start: 1rem;
+}
+.guide-copy.ProseMirror {
+  min-height: 14rem;
+  padding: 1rem;
+  outline: none;
+}
+.guide-copy.ProseMirror:focus {
+  box-shadow: inset 0 0 0 1px var(--primary);
+}

@@ -20,6 +20,10 @@ const admin = requireRole("admin");
 const decisions = ["approved", "revision_requested", "rejected"];
 
 router.use(verifyToken);
+const bundles = require("../services/guideBundle");
+router.post("/bundle/upload",contributor,asyncHandler(bundles.prepare));
+router.post("/bundle",contributor,asyncHandler(bundles.submit));
+router.get("/bundle/:id/:file",asyncHandler(bundles.media));
 router.param("scope", verifyScope);
 
 function reviewAccess(req, _res, next) {
@@ -38,6 +42,7 @@ function summarize(row) {
     id: row._id.toString(),
     documentId: row.documentId,
     scope: row.scope,
+    bundle: bundles.visible(row.bundle),
     proposedGuide: row.proposedGuide,
     title: row.title,
     tabs: row.tabs,
@@ -299,7 +304,7 @@ router.post("/scope/:scope", contributor, receivePdf, handleUploadError, nestedG
 }));
 
 router.put("/scope/:scope/:id", contributor, receivePdf, handleUploadError, nestedGuideOnly, asyncHandler(async (req, res) => {
-  const filter = editableSubmission(req);
+  const filter = {...editableSubmission(req),bundle:{$exists:false}};
   const previous = await SubdivisionPdf.findOne(filter);
   if (!previous) throw new AppError("This submission changed or can no longer be edited. Refresh and try again.", 409);
   const { tabs, filename, content } = contributorFields(req);
@@ -340,10 +345,11 @@ router.put("/scope/:scope/:id", contributor, receivePdf, handleUploadError, nest
 router.delete("/:id", contributor, asyncHandler(async (req, res) => {
   const withdrawn = await SubdivisionPdf.findOneAndUpdate(
     editableSubmission(req),
-    { $set: { submissionStatus: "withdrawn", deleted: true }, $unset: { storageKey: 1, content: 1, pendingSlot: 1 }, $inc: { __v: 1 } },
+    { $set: { submissionStatus: "withdrawn", deleted: true }, $unset: { storageKey: 1, content: 1, pendingSlot: 1, bundle: 1 }, $inc: { __v: 1 } },
   );
   if (!withdrawn) throw new AppError("This submission changed or can no longer be withdrawn. Refresh and try again.", 409);
   await cleanup(withdrawn.storageKey);
+  await bundles.clean(withdrawn.bundle);
   res.status(204).end();
 }));
 
@@ -372,6 +378,7 @@ router.patch("/:id/review", admin, receivePdf, handleUploadError, asyncHandler(a
     reviewedAt: new Date(),
     reviewNote: note,
   };
+  if(original.bundle) return bundles.review(original,filter,fields,res);
   const unset = { pendingSlot: 1 };
   let stored;
   let nextKey = original.storageKey;

@@ -1,4 +1,8 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
+import { lazy, Suspense } from "react";
+const GuideComposer = lazy(() =>
+  import("@/components/GuideComposer").then((m) => ({ default: m.GuideComposer })),
+);
 import { Link, Navigate } from "react-router-dom";
 import { Upload } from "lucide-react";
 import { listCategories } from "@/api/categories";
@@ -90,6 +94,9 @@ const selectClass =
 function ContributorWorkspace() {
   const { categories, loading, error: categoryError } = useSubmissionCategories();
   const activity = useSubmissionActivity();
+  const { user } = useAuth();
+  const [full, setFull] = useState(true);
+  const [bundleEdit, setBundleEdit] = useState<Submission>();
   const [divisionId, setDivisionId] = useState("");
   const [sectionId, setSectionId] = useState("");
   const [creating, setCreating] = useState(false);
@@ -198,6 +205,12 @@ function ContributorWorkspace() {
 
   function edit(submission: Submission) {
     if (busy) return;
+    setFull(!!submission.bundle);
+    if (submission.bundle) {
+      setBundleEdit(submission);
+      window.scrollTo({ top: 0, behavior: "smooth" });
+      return;
+    }
     const category = categories.find(({ id }) => id === submission.scope);
     let parent = category;
     if (submission.scope === footingPdfScope) {
@@ -292,7 +305,36 @@ function ContributorWorkspace() {
           </Button>
         </div>
       </header>
+      <div className="inline-flex gap-1 rounded-xl bg-muted p-1">
+        <Button variant={full ? "default" : "ghost"} onClick={() => setFull(true)}>
+          Full guide
+        </Button>
+        <Button variant={!full ? "default" : "ghost"} onClick={() => setFull(false)}>
+          Single tab
+        </Button>
+      </div>
+      {full &&
+        (categoryError ? (
+          <p role="alert">{categoryError}</p>
+        ) : loading ? (
+          <p>Loading categories…</p>
+        ) : (
+          <Suspense fallback={<p>Loading editor…</p>}>
+            <GuideComposer
+              key={bundleEdit?.id || "new"}
+              userId={user!.id}
+              categories={categories}
+              editing={bundleEdit}
+              onCancel={() => setBundleEdit(undefined)}
+              onDone={() => {
+                setBundleEdit(undefined);
+                setRevision((v) => v + 1);
+              }}
+            />
+          </Suspense>
+        ))}
       <form
+        hidden={full}
         ref={formRef}
         tabIndex={-1}
         onSubmit={(event) => void submit(event)}
@@ -565,6 +607,7 @@ function ContributorWorkspace() {
         categories={categories}
         onEdit={busy ? undefined : edit}
         onWithdraw={(id) => {
+          if (id === bundleEdit?.id) setBundleEdit(undefined);
           if (id === editing?.id) resetEditor();
           setPending(
             (current) =>

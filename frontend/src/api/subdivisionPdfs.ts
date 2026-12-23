@@ -1,6 +1,8 @@
 import { apiRequest } from "./client";
 
 export type SubdivisionPdf = {
+  bundle?: import('./guideBundle').Bundle;
+  submissionId?: string;
   id: string;
   title?: string;
   filename?: string;
@@ -12,6 +14,8 @@ export type SubdivisionPdf = {
 };
 
 export type VisiblePdf = {
+  bundle?: import('./guideBundle').Bundle;
+  submissionId?: string;
   id: string;
   title: string;
   filename: string;

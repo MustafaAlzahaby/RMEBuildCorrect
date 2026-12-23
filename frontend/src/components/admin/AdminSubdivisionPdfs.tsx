@@ -60,7 +60,14 @@ export function AdminSubdivisionPdfs({ scope, title }: { scope: string; title: s
   }
 
   async function remove(pdf: VisiblePdf) {
-    if (!window.confirm(`Delete “${pdf.title}” from this subdivision and its tabs?`)) return;
+    if (
+      !window.confirm(
+        pdf.bundle
+          ? `Remove all ${pdf.tabs.length} submitted tabs and their files from this guide?`
+          : `Delete “${pdf.title}” from this subdivision and its tabs?`,
+      )
+    )
+      return;
     setBusy(true);
     try {
       await deleteSubdivisionPdf(scope, pdf.id);
@@ -129,7 +136,7 @@ export function AdminSubdivisionPdfs({ scope, title }: { scope: string; title: s
                 <Button
                   size="sm"
                   variant="outline"
-                  disabled={busy}
+                  disabled={busy || !!pdf.bundle}
                   onClick={() => open(pdf)}
                   aria-label={`Edit ${pdf.title}`}
                 >

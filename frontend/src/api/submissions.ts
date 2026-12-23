@@ -4,6 +4,7 @@ import { sendSubdivisionContent } from "./subdivisionPdfs";
 export type ReviewDecision = "approved" | "revision_requested" | "rejected";
 export type SubmissionStatus = "pending" | ReviewDecision;
 export type Submission = {
+  bundle?: import('./guideBundle').Bundle;
   id: string;
   documentId: string;
   scope: string;

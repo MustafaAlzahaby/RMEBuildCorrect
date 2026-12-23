@@ -10,6 +10,7 @@ const subdivisionPdfSchema = new mongoose.Schema(
     tabs: { type: [String], default: undefined },
     deleted: { type: Boolean, default: false },
     content: String,
+    bundle: mongoose.Schema.Types.Mixed,
     fileSize: Number,
     submissionStatus: { type: String, enum: ["pending", "approved", "revision_requested", "rejected", "withdrawn"] },
     pendingSlot: String,

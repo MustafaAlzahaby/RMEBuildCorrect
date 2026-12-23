@@ -19,6 +19,7 @@ import { footingPdfScope } from "@/api/subdivisionPdfs";
 import { useSubdivisionPdfs } from "@/hooks/use-subdivision-pdfs";
 import sitePhotosDocx from "@/data/concrete-footings/references/Site-Photos.docx?url";
 
+import { GuidePreview } from "@/components/GuidePreview";
 const tabs: {
   label: string;
   documents?: { filename: FootingPdf; label: string; page?: number }[];
@@ -333,11 +334,15 @@ export function ConcreteFootingWorkspace({ embedded = false }: { embedded?: bool
                   <p>Content under development</p>
                 ))}
               {tabPdfs
-                .filter((pdf) => pdf.content)
+                .filter((pdf) => pdf.content || pdf.bundle)
                 .map((pdf) => (
                   <section key={pdf.id} className="mt-6 border-t border-border pt-4">
                     <h2 className="mb-3 text-xl font-semibold">{pdf.title}</h2>
-                    <SourceText>{pdf.content ?? ""}</SourceText>
+                    {pdf.bundle ? (
+                      <GuidePreview bundle={pdf.bundle} tab={label} id={pdf.submissionId} />
+                    ) : (
+                      <SourceText>{pdf.content ?? ""}</SourceText>
+                    )}
                   </section>
                 ))}
             </TabsContent>

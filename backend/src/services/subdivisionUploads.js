@@ -109,5 +109,5 @@ function tabContent(body) {
 const publishedPdfFilter = { submissionStatus: { $nin: ["pending", "revision_requested", "rejected", "withdrawn"] } };
 
 module.exports = {
-  verifyScope, preparePdfUpload, receivePdf, pdfFields, pdfAttachmentName, tabContent, storePdf, cleanup, publishedPdfFilter,
+  subdivisionTabs, verifyScope, preparePdfUpload, receivePdf, pdfFields, pdfAttachmentName, tabContent, storePdf, cleanup, publishedPdfFilter,
 };

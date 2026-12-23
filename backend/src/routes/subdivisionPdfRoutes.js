@@ -29,6 +29,7 @@ function isBundled(scope, id) {
   return scope === footingScope && bundledIds.has(id);
 }
 
+const bundles=require('../services/guideBundle');
 function serialize(row) {
   return {
     id: row.documentId,
@@ -37,6 +38,8 @@ function serialize(row) {
     tabs: row.tabs,
     deleted: row.deleted,
     content: row.content,
+    bundle: row.deleted ? undefined : bundles.visible(row.bundle),
+    submissionId: row.bundle ? String(row._id) : undefined,
     previewPath: row.storageKey && !row.deleted
       ? `/subdivision-pdfs/${row.scope}/${row.documentId}/preview?v=${row.updatedAt?.getTime() ?? 0}` : undefined,
   };
@@ -76,6 +79,7 @@ const save = asyncHandler(async (req, res) => {
   const filter = { scope, documentId };
   const bundled = isBundled(scope, documentId);
   const existing = id ? await SubdivisionPdf.findOne({ ...filter, ...publishedPdfFilter }) : null;
+  if(existing?.bundle) throw new AppError('Review whole guides through submissions',409);
   if (id && (existing?.deleted || (!existing && !bundled))) {
     throw new AppError("PDF not found", 404);
   }
@@ -128,6 +132,7 @@ router.delete("/:scope/:id", asyncHandler(async (req, res) => {
     ) ?? await SubdivisionPdf.findOneAndDelete({ ...filter, submissionStatus: { $exists: false } });
     if (!previous) throw new AppError("PDF not found", 404);
     await cleanup(previous.storageKey);
+    await bundles.clean(previous.bundle);
   }
   res.status(204).end();
 }));

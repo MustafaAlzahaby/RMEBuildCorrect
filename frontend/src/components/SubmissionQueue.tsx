@@ -28,6 +28,7 @@ import { useSubmissions } from "@/hooks/use-submissions";
 import { useSubmissionActivity } from "@/hooks/use-submission-activity";
 import type { Category } from "@/types";
 
+import { GuidePreview, GuidePath } from "./GuidePreview";
 const statusLabels: Record<SubmissionStatus, string> = {
   pending: "Pending review",
   approved: "Verified · Published",
@@ -292,7 +293,11 @@ function SubmissionRows({
                     <h3 className="break-words text-lg font-semibold">
                       {submission.tabs.join(" · ")}
                     </h3>
-                    <p className="mt-1 text-sm text-muted-foreground">{scopeName}</p>
+                    {submission.bundle ? (
+                      <GuidePath bundle={submission.bundle} />
+                    ) : (
+                      <p className="mt-1 text-sm text-muted-foreground">{scopeName}</p>
+                    )}
                     {submission.proposedGuide && (
                       <p className="mt-1 break-words text-sm font-semibold text-primary">
                         New nested guide · <bdi>{submission.proposedGuide}</bdi>
@@ -350,6 +355,15 @@ function SubmissionRows({
                     </div>
                   )}
                 </dl>
+                {submission.bundle && !submission.removed && (
+                  <details className="my-3 rounded-lg border p-4">
+                    <summary className="cursor-pointer font-medium">
+                      Preview guide · {submission.bundle.pages.length} tabs ·{" "}
+                      {submission.bundle.pages.reduce((n, p) => n + p.files.length, 0)} files
+                    </summary>
+                    <GuidePreview bundle={submission.bundle} id={submission.id} />
+                  </details>
+                )}
                 {submission.content && (
                   <details className="mt-4 rounded-lg border p-3">
                     <summary className="cursor-pointer font-medium">Submitted tab content</summary>
@@ -472,7 +486,13 @@ function SubmissionRows({
               )}
             </DialogDescription>
           </DialogHeader>
-          {!reviewClosed && review?.decision === "approved" && (
+          {!reviewClosed && review?.submission.bundle && (
+            <div className="max-h-[45vh] space-y-4 overflow-y-auto p-1">
+              <GuidePath bundle={review.submission.bundle} />
+              <GuidePreview bundle={review.submission.bundle} id={review.submission.id} />
+            </div>
+          )}
+          {!reviewClosed && review?.decision === "approved" && !review.submission.bundle && (
             <fieldset disabled={saving || reviewState !== "ready"} className="space-y-4">
               <label className="block space-y-2 text-sm font-medium">
                 Content to publish
@@ -516,7 +536,8 @@ function SubmissionRows({
                   }}
                 />
               </label>
-              {!editedContent.trim() &&
+              {!review.submission.bundle &&
+                !editedContent.trim() &&
                 !replacementPdf &&
                 (!review.submission.hasPdf || removePdf) && (
                   <p className="text-sm text-muted-foreground">

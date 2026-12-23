@@ -1,3 +1,4 @@
+import { GuidePreview } from "./GuidePreview";
 import { useLocation } from "react-router-dom";
 import { FeedbackTab } from "@/components/FeedbackTab";
 import { FileText } from "lucide-react";
@@ -48,7 +49,9 @@ export function SubdivisionContentTabs({
               <ul className="space-y-4">
                 {entries.map((document) => (
                   <li key={document.id}>
-                    {document.url ? (
+                    {document.bundle ? (
+                      <GuidePreview bundle={document.bundle} tab={tab} id={document.submissionId} />
+                    ) : document.url ? (
                       <a
                         href={document.url}
                         target="_blank"
