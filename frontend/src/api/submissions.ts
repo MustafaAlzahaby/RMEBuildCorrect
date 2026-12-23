@@ -7,6 +7,7 @@ export type Submission = {
   id: string;
   documentId: string;
   scope: string;
+  proposedGuide?: string;
   title: string;
   tabs: string[];
   content?: string;
@@ -30,13 +31,20 @@ export function sendSubmission(
   content: string,
   file?: File,
   revision?: { id: string; version: number; removePdf: boolean },
+  proposedGuide?: string,
 ) {
   const path = `/submissions/scope/${scope}`;
   return sendSubdivisionContent<{ id: string; status: SubmissionStatus }>(
     revision ? `${path}/${revision.id}` : path,
     `/submissions/upload-url/${scope}`,
     revision ? "PUT" : "POST",
-    { tabs: [tab], content, version: revision?.version, removePdf: revision?.removePdf },
+    {
+      tabs: [tab],
+      content,
+      proposedGuide,
+      version: revision?.version,
+      removePdf: revision?.removePdf,
+    },
     file,
   );
 }

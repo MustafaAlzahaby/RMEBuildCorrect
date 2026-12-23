@@ -92,6 +92,8 @@ function ContributorWorkspace() {
   const activity = useSubmissionActivity();
   const [divisionId, setDivisionId] = useState("");
   const [sectionId, setSectionId] = useState("");
+  const [creating, setCreating] = useState(false);
+  const [guideName, setGuideName] = useState("");
   const [scope, setScope] = useState("");
   const [tab, setTab] = useState("");
   const [content, setContent] = useState("");
@@ -117,13 +119,39 @@ function ContributorWorkspace() {
   ) {
     guides.unshift({ id: footingPdfScope, label: footingTitle });
   }
-  const chosenGuide = guides.find(({ id }) => id === scope);
-  const pendingInScope = pending?.scope === chosenGuide?.id ? pending?.rows : undefined;
+  const proposing = Boolean(section && creating);
+  const name = guideName.normalize("NFKC").trim().replace(/\s+/gu, " ");
+  const duplicate =
+    proposing &&
+    name &&
+    guides.find((guide) =>
+      [
+        guide.label,
+        categories.find((item) => item.id === guide.id && item.parentId === sectionId)?.name,
+      ].some(
+        (label) =>
+          label?.normalize("NFKC").trim().replace(/\s+/gu, " ").toLowerCase() ===
+          name.toLowerCase(),
+      ),
+    );
+  const nameError = duplicate
+    ? "This guide already exists."
+    : name && (!/[\p{L}\p{N}]/u.test(name) || name.length > 120)
+      ? "Use a name with a letter or number, up to 120 characters."
+      : "";
+  const chosenGuide = proposing ? section : guides.find(({ id }) => id === scope);
+  const ready = Boolean(chosenGuide && (!proposing || (name && !nameError)));
+  const pendingInScope =
+    pending?.scope === chosenGuide?.id
+      ? pending?.rows.filter(
+          (row) => !proposing || row.proposedGuide?.toLowerCase() === name.toLowerCase(),
+        )
+      : undefined;
   const blocked = pendingInScope?.find(
-    (submission) => submission.id !== editing?.id && submission.tabs.includes(tab),
+    (submission) => submission.id !== editing?.id && (proposing || submission.tabs.includes(tab)),
   );
   const hasExistingPdf = Boolean(editing?.hasPdf && !removePdf);
-  const destinationReady = Boolean(chosenGuide && tab);
+  const destinationReady = Boolean(ready && tab);
   const canSubmit =
     destinationReady &&
     Boolean(pendingInScope) &&
@@ -158,6 +186,8 @@ function ContributorWorkspace() {
 
   function resetEditor() {
     setEditing(undefined);
+    setCreating(false);
+    setGuideName("");
     setTab("");
     setContent("");
     setFile(undefined);
@@ -178,7 +208,9 @@ function ContributorWorkspace() {
     const [division, subsection] = categoryPath(categories, parent);
     setDivisionId(division?.id ?? "");
     setSectionId(subsection?.id ?? "");
-    setScope(submission.scope);
+    setCreating(Boolean(submission.proposedGuide));
+    setGuideName(submission.proposedGuide ?? "");
+    setScope(submission.proposedGuide ? "" : submission.scope);
     setTab(submission.tabs.length === 1 ? submission.tabs[0] : "");
     setContent(submission.content ?? "");
     setEditing(submission);
@@ -198,7 +230,14 @@ function ContributorWorkspace() {
     setBusy(true);
     try {
       const change = editing ? { id: editing.id, version: editing.version, removePdf } : undefined;
-      await sendSubmission(scope, tab, content, file, change);
+      await sendSubmission(
+        proposing ? sectionId : scope,
+        tab,
+        content,
+        file,
+        change,
+        proposing ? name : undefined,
+      );
       showSubmissionFeedback({
         title: editing ? "Resubmitted for review" : "Submitted for review",
         description: `${tab} is in the review queue. Track it in My submissions.`,
@@ -214,7 +253,8 @@ function ContributorWorkspace() {
   }
 
   async function withdrawPending(submission: Submission) {
-    if (busy || !window.confirm(`Withdraw the ${tab} submission?`)) return;
+    const pendingTab = submission.tabs.join(" · ");
+    if (busy || !window.confirm(`Withdraw the ${pendingTab} submission?`)) return;
     setBusy(true);
     setError("");
     try {
@@ -223,7 +263,7 @@ function ContributorWorkspace() {
         (current) =>
           current && { ...current, rows: current.rows.filter(({ id }) => id !== submission.id) },
       );
-      setNotice(`${tab} was withdrawn.`);
+      setNotice(`${pendingTab} was withdrawn.`);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Could not withdraw the submission.");
     } finally {
@@ -271,6 +311,8 @@ function ContributorWorkspace() {
               onChange={(event) => {
                 setDivisionId(event.target.value);
                 setSectionId("");
+                setCreating(false);
+                setGuideName("");
                 setScope("");
                 setTab("");
               }}
@@ -291,6 +333,8 @@ function ContributorWorkspace() {
               disabled={!divisionId}
               onChange={(event) => {
                 setSectionId(event.target.value);
+                setCreating(false);
+                setGuideName("");
                 setScope("");
                 setTab("");
               }}
@@ -303,31 +347,77 @@ function ContributorWorkspace() {
               ))}
             </select>
           </label>
-          <label className="block space-y-2 text-sm font-medium">
-            Nested guide
+          <div className="min-w-0 space-y-2 text-sm">
+            <label className="block font-medium" htmlFor="nested-guide">
+              Nested guide
+            </label>
             <select
+              id="nested-guide"
               className={selectClass}
-              value={chosenGuide?.id ?? ""}
-              disabled={!guides.length}
+              value={proposing ? "new" : (chosenGuide?.id ?? "")}
+              disabled={!section}
               onChange={(event) => {
-                setScope(event.target.value);
+                const value = event.target.value;
+                setCreating(value === "new");
+                setScope(value === "new" ? "" : value);
                 setTab("");
+                setError("");
               }}
             >
-              <option value="">Choose a nested guide</option>
+              <option value="" disabled hidden>
+                Choose a nested guide
+              </option>
               {guides.map((guide) => (
                 <option key={guide.id} value={guide.id}>
                   {guide.label}
                 </option>
               ))}
+              <option value="new" className="font-semibold text-primary">
+                + Add new guide
+              </option>
             </select>
-          </label>
+            {proposing && (
+              <>
+                <label className="block pt-2 font-medium" htmlFor="new-guide-name">
+                  New guide name
+                </label>
+                <Input
+                  id="new-guide-name"
+                  dir="auto"
+                  className="h-12 rounded-lg"
+                  required
+                  maxLength={120}
+                  value={guideName}
+                  placeholder="Enter a nested guide name"
+                  aria-invalid={Boolean(nameError)}
+                  aria-describedby="guide-hint"
+                  onChange={(event) => setGuideName(event.target.value)}
+                />
+                <p
+                  id="guide-hint"
+                  className={nameError ? "text-destructive" : "text-muted-foreground"}
+                  aria-live="polite"
+                >
+                  {nameError ||
+                    "The guide and its first tab will appear together after admin approval."}
+                  {duplicate && (
+                    <button
+                      type="button"
+                      className="ml-1 cursor-pointer font-medium underline"
+                      onClick={() => {
+                        setScope(duplicate.id);
+                        setCreating(false);
+                        setTab("");
+                      }}
+                    >
+                      Use existing guide
+                    </button>
+                  )}
+                </p>
+              </>
+            )}
+          </div>
         </fieldset>
-        {section && !guides.length && (
-          <p className="text-sm text-muted-foreground">
-            This subdivision has no nested guides to submit to yet.
-          </p>
-        )}
         {blocked ? (
           <section
             ref={pendingNoticeRef}
@@ -335,9 +425,13 @@ function ContributorWorkspace() {
             aria-label="Pending submission for this tab"
             className="rounded-xl border border-amber-500/30 bg-amber-500/5 px-4 py-8 text-center"
           >
-            <h3 className="text-lg font-semibold">A submission is already pending for {tab}</h3>
+            <h3 className="text-lg font-semibold">
+              A submission is already pending for {proposing ? name : tab}
+            </h3>
             <p className="mt-2 text-sm text-muted-foreground">
-              Edit or withdraw it before submitting again to this tab.
+              {proposing
+                ? "You can edit the proposal now or add more tabs once the guide is approved."
+                : "Edit or withdraw it before submitting again to this tab."}
             </p>
             <div className="mt-4 flex flex-wrap justify-center gap-2">
               <Button type="button" disabled={busy} onClick={() => edit(blocked)}>
@@ -351,15 +445,17 @@ function ContributorWorkspace() {
               >
                 Withdraw
               </Button>
-              <Button type="button" variant="ghost" disabled={busy} onClick={() => setTab("")}>
-                Choose another tab
-              </Button>
+              {!proposing && (
+                <Button type="button" variant="ghost" disabled={busy} onClick={() => setTab("")}>
+                  Choose another tab
+                </Button>
+              )}
             </div>
           </section>
         ) : (
           <>
             <fieldset
-              disabled={busy || !chosenGuide}
+              disabled={busy || !ready}
               className="rounded-lg border p-3 disabled:opacity-60"
             >
               <legend className="px-1 text-sm font-semibold">Choose one guide tab</legend>
@@ -380,7 +476,7 @@ function ContributorWorkspace() {
             </fieldset>
             {!destinationReady && (
               <p className="text-sm text-muted-foreground">
-                Select a nested guide and tab to add text or attach a PDF.
+                Choose or name a nested guide and select a tab to add text or attach a PDF.
               </p>
             )}
             <fieldset disabled={busy || !destinationReady} className="space-y-4">

@@ -1,3 +1,4 @@
+const { proposal } = require("../services/guideProposal");
 const express = require("express");
 const { randomUUID } = require("crypto");
 const { verifyToken } = require("../middleware/auth");
@@ -37,6 +38,7 @@ function summarize(row) {
     id: row._id.toString(),
     documentId: row.documentId,
     scope: row.scope,
+    proposedGuide: row.proposedGuide,
     title: row.title,
     tabs: row.tabs,
     content: row.content,
@@ -196,6 +198,11 @@ router.get("/:id/preview", reviewAccess, asyncHandler(async (req, res) => {
 
 const nestedGuideOnly = asyncHandler(async (req, _res, next) => {
   const { scope } = req.params;
+  if (req.body?.proposedGuide !== undefined) {
+    if (scope === "concrete-footings") throw new AppError("Choose a subdivision.", 400);
+    req.guideProposal = await proposal(scope, req.body.proposedGuide);
+    return next();
+  }
   if (scope !== "concrete-footings") {
     const category = await Category.findById(scope).select("parentId").lean();
     const parent = category?.parentId && await Category.findById(category.parentId).select("parentId").lean();
@@ -248,6 +255,7 @@ async function reservePendingSlot(req, tab, id) {
   await SubdivisionPdf.init();
   const { scope } = req.params;
   const submittedBy = req.user._id;
+  if (req.guideProposal) return submittedBy + "/" + req.guideProposal.slug;
   const existing = await SubdivisionPdf.exists({
     scope, submittedBy, tabs: tab, submissionStatus: "pending", deleted: false,
     ...(id ? { _id: { $ne: id } } : {}),
@@ -260,7 +268,7 @@ router.post("/upload-url/:scope", reviewAccess, (req, res, next) => {
   if (req.user.role === "admin") return next();
   return nestedGuideOnly(req, res, next);
 }, preparePdfUpload);
-router.post("/scope/:scope", contributor, nestedGuideOnly, receivePdf, handleUploadError, asyncHandler(async (req, res) => {
+router.post("/scope/:scope", contributor, receivePdf, handleUploadError, nestedGuideOnly, asyncHandler(async (req, res) => {
   const { tabs, filename, content } = contributorFields(req);
   const pendingSlot = await reservePendingSlot(req, tabs[0]);
   const stored = await storePdf(req, "submission-pdfs");
@@ -269,6 +277,7 @@ router.post("/scope/:scope", contributor, nestedGuideOnly, receivePdf, handleUpl
   try {
     row = await SubdivisionPdf.create({
       scope: req.params.scope,
+      proposedGuide: req.guideProposal?.name,
       documentId: randomUUID(),
       submissionStatus: "pending",
       pendingSlot,
@@ -285,7 +294,7 @@ router.post("/scope/:scope", contributor, nestedGuideOnly, receivePdf, handleUpl
   res.status(201).json({ id: row._id.toString(), status: row.submissionStatus });
 }));
 
-router.put("/scope/:scope/:id", contributor, nestedGuideOnly, receivePdf, handleUploadError, asyncHandler(async (req, res) => {
+router.put("/scope/:scope/:id", contributor, receivePdf, handleUploadError, nestedGuideOnly, asyncHandler(async (req, res) => {
   const filter = editableSubmission(req);
   const previous = await SubdivisionPdf.findOne(filter);
   if (!previous) throw new AppError("This submission changed or can no longer be edited. Refresh and try again.", 409);
@@ -305,6 +314,8 @@ router.put("/scope/:scope/:id", contributor, nestedGuideOnly, receivePdf, handle
     pendingSlot,
   };
   const unset = { reviewedBy: 1, reviewedAt: 1, reviewNote: 1 };
+  if (req.guideProposal) fields.proposedGuide = req.guideProposal.name;
+  else unset.proposedGuide = 1;
   if (stored) Object.assign(fields, { storageKey, filename, fileSize: stored.size });
   if (!storageKey) Object.assign(unset, { storageKey: 1, filename: 1, fileSize: 1 });
   let revised;
@@ -375,12 +386,26 @@ router.patch("/:id/review", admin, receivePdf, handleUploadError, asyncHandler(a
   }
   let reviewed;
   try {
-    reviewed = await SubdivisionPdf.findOneAndUpdate(
-      filter, { $set: fields, $unset: unset, $inc: { __v: 1 } }, { new: true },
-    );
-    if (!reviewed) throw await reviewConflict(id);
+    async function saveReview(session = null) {
+      if (session) {
+        const guide = await proposal(original.scope, original.proposedGuide, session);
+        const [created] = await Category.create([guide], { session });
+        fields.scope = created.id;
+        unset.proposedGuide = 1;
+      }
+      const result = await SubdivisionPdf.findOneAndUpdate(
+        filter, { $set: fields, $unset: unset, $inc: { __v: 1 } }, { new: true, session },
+      );
+      if (!result) throw await reviewConflict(id);
+      return result;
+    }
+    // A stale approval must never leave an empty public guide behind.
+    reviewed = decision === "approved" && original.proposedGuide
+      ? await Category.db.transaction(saveReview)
+      : await saveReview();
   } catch (error) {
     await cleanup(stored?.key);
+    if (error.code === 11000 && error.keyPattern?.slug) throw new AppError("This guide was already created. Request a revision to select it.", 409);
     throw error;
   }
   if (nextKey !== original.storageKey) await cleanup(original.storageKey);

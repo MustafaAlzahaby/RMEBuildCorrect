@@ -13,6 +13,7 @@ const subdivisionPdfSchema = new mongoose.Schema(
     fileSize: Number,
     submissionStatus: { type: String, enum: ["pending", "approved", "revision_requested", "rejected", "withdrawn"] },
     pendingSlot: String,
+    proposedGuide: String,
     submittedBy: { type: mongoose.Schema.Types.ObjectId, ref: "User" },
     reviewedBy: { type: mongoose.Schema.Types.ObjectId, ref: "User" },
     reviewedAt: Date,

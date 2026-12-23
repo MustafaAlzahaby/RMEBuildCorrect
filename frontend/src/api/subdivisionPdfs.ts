@@ -67,6 +67,7 @@ export async function sendSubdivisionContent<T>(
   uploadUrl: string,
   method: "POST" | "PUT" | "PATCH",
   metadata: {
+    proposedGuide?: string;
     title?: string;
     tabs?: string[];
     content?: string;
@@ -83,7 +84,10 @@ export async function sendSubdivisionContent<T>(
 
   const transfer = await apiRequest<
     { direct: false } | { direct: true; url: string; token: string }
-  >(uploadUrl, { method: "POST", body: JSON.stringify({ size: file.size }) });
+  >(uploadUrl, {
+    method: "POST",
+    body: JSON.stringify({ size: file.size, proposedGuide: metadata.proposedGuide }),
+  });
   if (transfer.direct) {
     let response: Response;
     try {
@@ -104,6 +108,7 @@ export async function sendSubdivisionContent<T>(
   }
 
   const form = new FormData();
+  if (metadata.proposedGuide !== undefined) form.append("proposedGuide", metadata.proposedGuide);
   if (metadata.title !== undefined) form.append("title", metadata.title);
   if (metadata.tabs !== undefined) form.append("tabs", JSON.stringify(metadata.tabs));
   if (metadata.content !== undefined) form.append("content", metadata.content);

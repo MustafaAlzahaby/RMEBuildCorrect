@@ -293,6 +293,11 @@ function SubmissionRows({
                       {submission.tabs.join(" · ")}
                     </h3>
                     <p className="mt-1 text-sm text-muted-foreground">{scopeName}</p>
+                    {submission.proposedGuide && (
+                      <p className="mt-1 break-words text-sm font-semibold text-primary">
+                        New nested guide · <bdi>{submission.proposedGuide}</bdi>
+                      </p>
+                    )}
                   </div>
                   <Badge
                     variant="outline"
@@ -454,7 +459,18 @@ function SubmissionRows({
                       ? "Reject submission"
                       : "Request revision"}
             </DialogTitle>
-            <DialogDescription>{review?.submission.tabs.join(" · ")}</DialogDescription>
+            <DialogDescription>
+              {review?.submission.tabs.join(" · ")}
+              {review?.submission.proposedGuide && (
+                <span className="mt-2 block break-words">
+                  {review.decision === "approved" ? "Approval creates" : "Proposed guide"} “
+                  <bdi>{review.submission.proposedGuide}</bdi>” under{" "}
+                  {categories.find((item) => item.id === review.submission.scope)?.name ??
+                    review.submission.scope}
+                  .
+                </span>
+              )}
+            </DialogDescription>
           </DialogHeader>
           {!reviewClosed && review?.decision === "approved" && (
             <fieldset disabled={saving || reviewState !== "ready"} className="space-y-4">
