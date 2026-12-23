@@ -57,6 +57,10 @@ function summarize(row) {
   };
 }
 
+const grid = require("../services/guideGridFs");
+router.put("/pdf-parts/:part", reviewAccess,
+  express.raw({ type: "application/octet-stream", limit: grid.partSize }), asyncHandler(grid.acceptPart));
+
 router.get("/", reviewAccess, asyncHandler(async (req, res) => {
   const filter = submissionFilter(req.user);
   filter.submissionStatus = { $exists: true, $ne: "withdrawn" };

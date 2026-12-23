@@ -1,3 +1,4 @@
+const grid = require("./guideGridFs");
 const { CopyObjectCommand, DeleteObjectCommand, GetObjectCommand, HeadObjectCommand, PutObjectCommand } = require("@aws-sdk/client-s3");
 const { getSignedUrl } = require("@aws-sdk/s3-request-presigner");
 const crypto = require("crypto");
@@ -104,6 +105,7 @@ async function getPresignedUrl(key, responseContentDisposition) {
 }
 
 async function sendPdfDownload(res, key, filename = "guide.pdf") {
+  if (key.startsWith("gridfs/")) return grid.send(res, key, filename);
   const local = localAsset(key);
   if (local) {
     return res.download(local.file, filename, { root: local.root });
@@ -126,6 +128,7 @@ async function signLessonAssets(lesson) {
 
 async function deleteFile(key) {
   if (!key) return;
+  if (key.startsWith("gridfs/")) return grid.remove(key);
   const local = localAsset(key);
   if (local) {
     const localPath = path.resolve(local.root, local.file);
@@ -174,6 +177,7 @@ async function finalizePdfUpload(key, expectedSize, folder = "subdivision-pdfs")
 }
 
 async function sendPdfPreview(res, key) {
+  if (key.startsWith("gridfs/")) return grid.send(res, key);
   const local = localAsset(key);
   if (local) return res.sendFile(local.file, { root: local.root });
   return res.redirect(await getPresignedUrl(key, "inline"));

@@ -1,9 +1,9 @@
 const jwt = require("jsonwebtoken");
 const multer = require("multer");
-const { randomUUID } = require("crypto");
+const grid = require("./guideGridFs");
 const { env } = require("../config/env");
 const Category = require("../models/Category");
-const { uploadFile, deleteFile, createPdfUploadUrl, finalizePdfUpload } = require("./s3Service");
+const { deleteFile, finalizePdfUpload } = require("./s3Service");
 const { AppError } = require("../utils/AppError");
 const { asyncHandler } = require("../utils/asyncHandler");
 
@@ -28,18 +28,11 @@ const preparePdfUpload = asyncHandler(async (req, res) => {
   if (!Number.isSafeInteger(size) || size < 5 || size > maxBytes) {
     throw new AppError("Choose a PDF up to 25 MB", 400);
   }
-  if (!env.IS_VERCEL_DEPLOYMENT) return res.json({ direct: false });
-  const key = `subdivision-pdf-staging/${randomUUID()}.pdf`;
-  const url = await createPdfUploadUrl(key, size);
-  const token = jwt.sign(
-    { purpose: "subdivision-pdf-upload", key, size, scope: req.params.scope },
-    env.JWT_SECRET,
-    { subject: req.user.id, expiresIn: "10m" },
-  );
-  res.json({ direct: true, url, token });
+  res.json(await grid.prepare(req, size));
 });
 
 async function storePdf(req, folder = "subdivision-pdfs") {
+  if (req.body.gridToken) return grid.finalize(req);
   if (req.body.uploadToken) {
     let payload;
     try {
@@ -66,10 +59,7 @@ async function storePdf(req, folder = "subdivision-pdfs") {
   if (req.file.size > maxBytes || req.file.buffer.subarray(0, 5).toString() !== "%PDF-") {
     throw new AppError("Choose a valid PDF up to 25 MB", 400);
   }
-  return {
-    key: await uploadFile({ ...req.file, originalname: "document.pdf", mimetype: "application/pdf" }, folder),
-    size: req.file.size,
-  };
+  return grid.save([req.file.buffer], req.file.size);
 }
 
 async function cleanup(key) {
@@ -103,7 +93,7 @@ function pdfFields(req, { requireTitle = true } = {}) {
 
 function pdfAttachmentName(req) {
   const filename = req.body.filename || req.file?.originalname;
-  if ((req.file || req.body.uploadToken) &&
+  if ((req.file || req.body.uploadToken || req.body.gridToken) &&
       (typeof filename !== "string" || !/^[^/\\\u0000-\u001f\u007f]{1,240}\.pdf$/i.test(filename))) {
     throw new AppError("Choose a PDF with a valid filename", 400);
   }

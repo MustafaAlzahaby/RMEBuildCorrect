@@ -83,7 +83,7 @@ export async function sendSubdivisionContent<T>(
   if ((await file.slice(0, 5).text()) !== "%PDF-") throw new Error("Choose a valid PDF file.");
 
   const transfer = await apiRequest<
-    { direct: false } | { direct: true; url: string; token: string }
+    { direct: false; partSize?: number; token?: string } | { direct: true; url: string; token: string }
   >(uploadUrl, {
     method: "POST",
     body: JSON.stringify({ size: file.size, proposedGuide: metadata.proposedGuide }),
@@ -107,6 +107,20 @@ export async function sendSubdivisionContent<T>(
     });
   }
 
+  if (transfer.partSize && transfer.token) {
+    const { partSize, token } = transfer;
+    for (let offset = 0; offset < file.size; offset += partSize) {
+      await apiRequest("/submissions/pdf-parts/" + offset / partSize, {
+        method: "PUT",
+        headers: { "Content-Type": "application/octet-stream", "X-Pdf-Upload": token },
+        body: file.slice(offset, offset + partSize),
+      });
+    }
+    return apiRequest<T>(destination, {
+      method,
+      body: JSON.stringify({ ...metadata, filename: file.name, gridToken: token }),
+    });
+  }
   const form = new FormData();
   if (metadata.proposedGuide !== undefined) form.append("proposedGuide", metadata.proposedGuide);
   if (metadata.title !== undefined) form.append("title", metadata.title);
