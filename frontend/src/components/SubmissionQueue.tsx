@@ -221,7 +221,7 @@ function SubmissionRows({
           ? { content: editedContent, removePdf, file: replacementPdf }
           : undefined,
       );
-      const tabs = review.submission.tabs.join(" · ");
+      const tabs = review.submission.bundle ? review.submission.title : review.submission.tabs.join(" · ");
       showSubmissionFeedback(
         review.decision === "approved"
           ? { title: "Approved and published", description: `${tabs} is now live in the guide.` }
@@ -291,7 +291,7 @@ function SubmissionRows({
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div className="min-w-0">
                     <h3 className="break-words text-lg font-semibold">
-                      {submission.tabs.join(" · ")}
+                      {submission.bundle ? submission.title : submission.tabs.join(" · ")}
                     </h3>
                     {submission.bundle ? (
                       <GuidePath bundle={submission.bundle} />
@@ -578,6 +578,7 @@ function SubmissionRows({
                   reviewState !== "ready" ||
                   (review?.decision !== "approved" && !note.trim()) ||
                   (review?.decision === "approved" &&
+                    !review.submission.bundle &&
                     !editedContent.trim() &&
                     !replacementPdf &&
                     (!review.submission.hasPdf || removePdf))
