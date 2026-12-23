@@ -535,26 +535,6 @@ select:where(:not([multiple], [size])) {
   background: color-mix(in srgb, var(--foreground) 15%, transparent);
 }
 
-.guide-star-burst svg { opacity: 0; }
-
-@media (prefers-reduced-motion: no-preference) {
-  .guide-star-shake { animation: guide-star-shake 440ms ease-out; }
-  .guide-star-burst svg { animation: guide-star-rise 700ms ease-out both; }
-}
-
-@keyframes guide-star-shake {
-  0%, 100% { transform: rotate(0) scale(1); }
-  25% { transform: rotate(-18deg) scale(1.3); }
-  50% { transform: rotate(15deg) scale(1.16); }
-  75% { transform: rotate(-7deg) scale(1.08); }
-}
-
-@keyframes guide-star-rise {
-  0% { opacity: 0; transform: translateY(-6px) scale(.3); }
-  22% { opacity: 1; }
-  100% { opacity: 0; transform: translateY(-52px) rotate(95deg) scale(.5); }
-}
-
 .feedback-sparks i { opacity: 0; width: 3px; height: 6px; }
 .feedback-sparks::before {
   content: "";

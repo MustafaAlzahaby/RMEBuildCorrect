@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Star, ThumbsDown, ThumbsUp } from "lucide-react";
+import { ThumbsDown, ThumbsUp } from "lucide-react";
 import { apiRequest } from "@/api/client";
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { initials } from "@/utils";
@@ -21,7 +21,6 @@ const types = [
     Icon: ThumbsDown,
     color: "text-red-600 dark:text-red-400",
   },
-  { label: "Stars", kind: "star", field: "stars", Icon: Star, color: "text-amber-500" },
 ] as const;
 
 export function ReactionReaders({
@@ -67,7 +66,7 @@ export function ReactionReaders({
         <DialogTitle>{compact ? "Comment reactions" : "Guide reactions"}</DialogTitle>
         <DialogDescription className="sr-only">Only admins can see who reacted.</DialogDescription>
         <div className="flex border-b">
-          {types.slice(0, compact ? 2 : 3).map((type, i) => (
+          {types.map((type, i) => (
             <button
               type="button"
               key={type.kind}
