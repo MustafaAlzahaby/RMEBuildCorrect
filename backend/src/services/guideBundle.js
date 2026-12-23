@@ -1,5 +1,5 @@
 const { randomUUID, createHash } = require("node:crypto");
-const sanitize = require("sanitize-html");
+function sanitize(html, options) { return require("sanitize-html")(html, options); }
 const Category = require("../models/Category");
 const Submission = require("../models/SubdivisionPdf");
 const { guideName, proposal } = require("./guideProposal");
