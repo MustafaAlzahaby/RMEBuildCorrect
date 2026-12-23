@@ -301,10 +301,10 @@ function ContributorWorkspace() {
         <h2 className="text-xl font-semibold">{editing ? "Edit submission" : "New submission"}</h2>
         <fieldset
           disabled={busy || loading || Boolean(categoryError)}
-          className="grid gap-4 md:grid-cols-3"
+          className="grid items-start gap-4 md:grid-cols-3"
         >
-          <label className="block space-y-2 text-sm font-medium">
-            Division
+          <label className="flex min-w-0 flex-col gap-2 text-sm font-medium">
+            <span>Division</span>
             <select
               className={selectClass}
               value={divisionId}
@@ -325,8 +325,8 @@ function ContributorWorkspace() {
               ))}
             </select>
           </label>
-          <label className="block space-y-2 text-sm font-medium">
-            Subdivision
+          <label className="flex min-w-0 flex-col gap-2 text-sm font-medium">
+            <span>Subdivision</span>
             <select
               className={selectClass}
               value={sectionId}
@@ -347,13 +347,13 @@ function ContributorWorkspace() {
               ))}
             </select>
           </label>
-          <div className="min-w-0 space-y-2 text-sm">
+          <div className="flex min-w-0 flex-col gap-2 text-sm">
             <label className="block font-medium" htmlFor="nested-guide">
               Nested guide
             </label>
             <select
               id="nested-guide"
-              className={selectClass}
+              className={selectClass + " font-medium"}
               value={proposing ? "new" : (chosenGuide?.id ?? "")}
               disabled={!section}
               onChange={(event) => {
