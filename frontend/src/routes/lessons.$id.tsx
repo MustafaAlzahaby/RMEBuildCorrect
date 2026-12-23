@@ -1,15 +1,22 @@
-import { Link, useParams } from "react-router-dom";
+import { FeedbackTab } from "@/components/FeedbackTab";
+import { Link, useParams, useLocation } from "react-router-dom";
 import { useEffect, useState, type ReactNode } from "react";
 import { ArrowLeft, ChevronDown } from "lucide-react";
 import { apiUrl } from "@/api/client";
 import { fileOpenHandlers, trackLibraryActivity } from "@/api/libraryActivity";
 import { getLesson } from "@/api/lessons";
 import type { Lesson } from "@/types";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { SectionTabs } from "@/components/SectionTabs";
+import { Tabs, TabsContent } from "@/components/ui/tabs";
 import { GuideReview } from "@/components/GuideReview";
 
 export function LessonPage() {
   const { id = "" } = useParams();
+  return <LessonGuide id={id} />;
+}
+
+export function LessonGuide({ id, embedded = false }: { id: string; embedded?: boolean }) {
+  const location = useLocation();
   const [lessonResult, setLessonResult] = useState<{
     id: string;
     lesson: Lesson | null;
@@ -30,17 +37,16 @@ export function LessonPage() {
   }, [id]);
 
   if (loading) {
-    return (
-      <div className="page-shell py-20 text-center text-muted-foreground">
-        Loading guide…
-      </div>
-    );
+    return <div className="page-shell py-20 text-center text-muted-foreground">Loading guide…</div>;
   }
   if (!lesson) {
     return (
       <div className="page-shell py-20 text-center">
         <h1 className="font-display text-2xl uppercase tracking-wide">Guide not found</h1>
-        <Link to="/library" className="mt-4 inline-block text-primary hover:underline">
+        <Link
+          to={embedded ? "/dashboard?view=all" : "/library"}
+          className="mt-4 inline-block text-primary hover:underline"
+        >
           ← Back to library
         </Link>
       </div>
@@ -64,18 +70,19 @@ export function LessonPage() {
       label: "Lessons Learned",
       available: Boolean(lesson.bestPractices.trim() || lesson.lessonLearnt.trim()),
     },
+    { id: "Feedback", label: "Feedback", available: true },
   ];
   return (
-    <div key={lesson.id} className="page-shell py-6 sm:py-10">
+    <div key={lesson.id} className={embedded ? "" : "page-shell py-6 sm:py-10"}>
       <Link
-        to="/library"
+        to={embedded ? "/dashboard?view=all" : "/library"}
         className="inline-flex min-h-11 items-center gap-2 text-sm text-muted-foreground hover:text-foreground"
       >
         <ArrowLeft className="h-4 w-4" /> Back to guides
       </Link>
       <header className="mb-7 mt-3 rounded-xl border border-border bg-card p-5 sm:p-7">
         <Link
-          to={`/library?category=${encodeURIComponent(lesson.categoryId)}`}
+          to={`${embedded ? "/dashboard" : "/library"}?category=${encodeURIComponent(lesson.categoryId)}`}
           className="text-sm text-muted-foreground hover:text-foreground"
         >
           {lesson.categoryName}
@@ -95,29 +102,22 @@ export function LessonPage() {
         specifications before site execution.
       </p>
       <Tabs
-        defaultValue="overview"
+        key={location.key}
+        defaultValue={new URLSearchParams(location.search).has("comment") ? "Feedback" : "overview"}
         onValueChange={(id) => {
           const section = sections.find((item) => item.id === id);
           if (section) trackLibraryActivity("tab", section.label, context);
         }}
       >
-        <TabsList
-          aria-label="Engineering activity sections"
-          className="flex h-auto flex-wrap justify-start gap-1"
-        >
-          {sections
-            .filter(({ available }) => available)
-            .map(({ id, label }) => (
-              <TabsTrigger key={id} value={id} className="min-h-11 whitespace-normal">
-                {label}
-              </TabsTrigger>
-            ))}
-        </TabsList>
+        <SectionTabs
+          items={sections.filter((s) => s.available).map((s) => ({ label: s.label, value: s.id }))}
+          ariaLabel="Engineering activity sections"
+        />
         <TabsContent value="overview" className="rounded-xl border bg-card p-5">
           <h2 className="mb-2 text-xl font-semibold">Guide overview</h2>
           <p className="text-muted-foreground">
             {sections
-              .filter(({ id, available }) => id !== "overview" && available)
+              .filter(({ id, available }) => id !== "overview" && id !== "Feedback" && available)
               .map(({ label }) => label)
               .join(" · ") || "Content under development"}
           </p>
@@ -233,6 +233,7 @@ export function LessonPage() {
             </GuideDetail>
           )}
         </TabsContent>
+        <FeedbackTab scope={"lesson-" + lesson.id} />
       </Tabs>
       <GuideReview guideId={lesson.id} />
     </div>

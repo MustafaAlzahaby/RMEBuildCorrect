@@ -12,6 +12,8 @@ const router = express.Router();
 router.use("/auth", authRoutes);
 router.use("/categories", categoryRoutes);
 router.use("/lessons", lessonRoutes);
+router.use("/notifications",require("./notificationRoutes"));
+router.use("/feedback", require("./feedbackRoutes"));
 router.use("/progress", progressRoutes);
 router.use("/users", userRoutes);
 router.use("/subdivision-pdfs", subdivisionPdfRoutes);

@@ -1,14 +1,6 @@
+import { NotificationBell } from "./NotificationBell";
 import { Link, NavLink, useNavigate } from "react-router-dom";
-import {
-  HardHat,
-  Menu,
-  Moon,
-  Sun,
-  Shield,
-  LayoutDashboard,
-  LogOut,
-  User as UserIcon,
-} from "lucide-react";
+import { Menu, Moon, Sun, Shield, LayoutDashboard, LogOut, User as UserIcon } from "lucide-react";
 import { useState } from "react";
 import { useAuth } from "@/context/AuthContext";
 import { Button } from "@/components/ui/button";
@@ -119,24 +111,30 @@ export function Navbar() {
 
   return (
     <header className="sticky top-0 z-40 w-full border-b border-border/60 bg-sidebar/95 backdrop-blur supports-[backdrop-filter]:bg-sidebar/80">
-      <div className="page-shell flex h-16 items-center justify-between">
-        <Link to={isAuthenticated ? "/dashboard" : "/"} className="flex items-center gap-2">
-          <div className="flex h-9 w-9 items-center justify-center rounded-md bg-primary-gradient shadow-red-glow">
-            <HardHat className="h-5 w-5 text-primary-foreground" />
-          </div>
-          <div className="flex flex-col leading-none">
-            <span className="font-display text-lg font-bold uppercase tracking-wider text-foreground">
-              Rowad
-            </span>
-            <span className="text-[10px] font-medium uppercase tracking-[0.2em] text-primary">
-              Field Guide
-            </span>
-          </div>
+      <div className="flex h-16 w-full items-center justify-between px-4 sm:px-6 lg:px-[clamp(1.5rem,2vw,3rem)]">
+        <Link
+          to={isAuthenticated ? "/dashboard" : "/"}
+          className="flex shrink-0 flex-col items-start gap-1"
+        >
+          <img
+            src="/rowad-logo.png"
+            alt="Rowad Modern Engineering"
+            className="h-9 w-auto rounded-sm dark:bg-white dark:px-1.5 dark:py-0.5"
+          />
+          <span className="sr-only">Field Guide</span>
+          <span
+            aria-hidden="true"
+            className="flex w-full justify-between text-[10px] font-medium leading-none text-primary dark:px-1.5"
+          >
+            {Array.from("FIELD GUIDE", (letter, index) => (
+              <span key={index}>{letter === " " ? "\u00a0" : letter}</span>
+            ))}
+          </span>
         </Link>
 
         <nav className="hidden items-center gap-6 md:flex">{navLinks}</nav>
 
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-0 sm:gap-2">
           <Button
             variant="ghost"
             size="icon"
@@ -148,6 +146,9 @@ export function Navbar() {
           >
             {isDark ? <Sun aria-hidden="true" /> : <Moon aria-hidden="true" />}
           </Button>
+          {isAuthenticated && user && (
+            <NotificationBell key={user.id} onNavigate={() => setOpen(false)} />
+          )}
           {isAuthenticated && user ? (
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
@@ -210,7 +211,7 @@ export function Navbar() {
           <Button
             variant="ghost"
             size="icon"
-            className="md:hidden"
+            className="order-first md:hidden"
             onClick={() => setOpen((o) => !o)}
             aria-label="Toggle menu"
             aria-expanded={open}
@@ -226,7 +227,7 @@ export function Navbar() {
           <nav
             id="mobile-navigation"
             aria-label="Mobile navigation"
-            className="page-shell flex flex-col gap-1 py-3 [&>a]:flex [&>a]:min-h-11 [&>a]:items-center"
+            className="flex flex-col gap-1 px-4 py-3 sm:px-6 [&>a]:flex [&>a]:min-h-11 [&>a]:items-center"
           >
             {navLinks}
           </nav>

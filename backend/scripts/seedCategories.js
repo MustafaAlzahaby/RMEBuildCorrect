@@ -3,7 +3,8 @@ const { env } = require("../src/config/env");
 const { csiTaxonomy } = require("../src/data/csiTaxonomy");
 const Category = require("../src/models/Category");
 const Lesson = require("../src/models/Lesson");
-const { createSlug } = require("../src/utils/slug");
+const { categoryRows } = require("./categoryRows");
+const SubdivisionPdf = require("../src/models/SubdivisionPdf");
 
 const LEGACY_SLUGS = [
   "site-safety-hse",
@@ -45,59 +46,30 @@ async function seedCategories() {
     return;
   }
 
-  const keepSlugs = new Set();
-
-  for (const division of csiTaxonomy) {
-    const divisionSlug = createSlug(`division ${division.code} ${division.name}`);
-    keepSlugs.add(divisionSlug);
-
-    const parent = await Category.findOneAndUpdate(
-      { slug: divisionSlug },
-      {
-        name: division.name,
-        slug: divisionSlug,
-        code: division.code,
-        parentId: null,
-        description: `DIVISION ${division.code} - ${division.name}`,
-      },
+  const ids = new Map();
+  for (const { parentSlug, ...fields } of categoryRows(csiTaxonomy)) {
+    const parentId = parentSlug ? ids.get(parentSlug) : null;
+    const category = await Category.findOneAndUpdate(
+      { slug: fields.slug, parentId },
+      { $set: { ...fields, parentId } },
       { upsert: true, new: true, runValidators: true },
     );
-
-    for (const [code, name] of division.sections) {
-      const sectionSlug = createSlug(`${code} ${name}`);
-      keepSlugs.add(sectionSlug);
-
-      await Category.findOneAndUpdate(
-        { slug: sectionSlug },
-        {
-          name,
-          slug: sectionSlug,
-          code,
-          parentId: parent._id,
-          description: `${code} - ${name}`,
-        },
-        { upsert: true, new: true, runValidators: true },
-      );
-    }
+    ids.set(fields.slug, category._id);
   }
 
-  keepSlugs.add(await ensureUnitMasonryTestGuide());
-
-  const stale = await Category.find({
-    $or: [{ slug: { $in: LEGACY_SLUGS } }, { slug: { $nin: [...keepSlugs] } }],
-  });
-
+  // Preserve custom branches and uploaded documents on subsequent seed runs.
+  const stale = await Category.find({ slug: { $in: LEGACY_SLUGS } });
   for (const category of stale) {
-    if (keepSlugs.has(category.slug)) continue;
+    if (ids.has(category.slug)) continue;
 
     const hasLessons = await Lesson.exists({ categoryId: category._id });
     const hasChildren = await Category.exists({ parentId: category._id });
-    if (hasLessons || hasChildren) continue;
+    if (hasLessons || hasChildren || await SubdivisionPdf.exists({ scope: String(category._id) })) continue;
 
     await Category.deleteOne({ _id: category._id });
   }
 
-  console.log(`CSI categories ready: ${keepSlugs.size}`);
+  console.log(`CSI categories ready: ${ids.size}`);
   await mongoose.disconnect();
 }
 

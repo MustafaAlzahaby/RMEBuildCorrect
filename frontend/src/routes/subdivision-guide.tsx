@@ -120,7 +120,12 @@ function SubdivisionGuide({ id }: { id: string }) {
               </button>
             </div>
           ) : (
-            <SubdivisionContentTabs name={category.name} documents={documents} showAll />
+            <SubdivisionContentTabs
+              categoryId={category.id}
+              name={category.name}
+              documents={documents}
+              showAll
+            />
           )}
           {guidesError && (
             <p role="status" className="text-muted-foreground">

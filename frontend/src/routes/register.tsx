@@ -1,6 +1,5 @@
 import { Link, useNavigate } from "react-router-dom";
 import { useState, type FormEvent } from "react";
-import { HardHat } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -42,9 +41,11 @@ export function RegisterPage() {
   return (
     <div className="container mx-auto flex min-h-[80vh] max-w-md flex-col justify-center px-4 py-12">
       <div className="mb-6 flex flex-col items-center text-center">
-        <div className="flex h-12 w-12 items-center justify-center rounded-md bg-primary-gradient shadow-red-glow">
-          <HardHat className="h-6 w-6 text-primary-foreground" />
-        </div>
+        <img
+          src="/rowad-logo.png"
+          alt="Rowad Modern Engineering"
+          className="w-44 rounded-md dark:bg-white dark:p-3"
+        />
         <h1 className="mt-4 font-display text-2xl font-bold uppercase tracking-wide">Create account</h1>
         <p className="mt-1 text-sm text-muted-foreground">Rowad employees only.</p>
       </div>

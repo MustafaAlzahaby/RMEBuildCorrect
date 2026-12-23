@@ -2,11 +2,11 @@ import { Link } from "react-router-dom";
 import { ArrowRight, BookOpen, PlayCircle } from "lucide-react";
 import type { Lesson } from "@/types";
 
-export function LessonCard({ lesson }: { lesson: Lesson }) {
+export function LessonCard({ lesson, to }: { lesson: Lesson; to?: string }) {
   const thumbnail = lesson.images[0]?.url;
   return (
     <Link
-      to={`/lessons/${lesson.id}`}
+      to={to ?? `/lessons/${lesson.id}`}
       className="group flex h-full flex-col overflow-hidden rounded-xl border border-border bg-card transition-colors hover:border-primary/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
     >
       <div className="relative aspect-[16/9] overflow-hidden bg-surface-elevated">

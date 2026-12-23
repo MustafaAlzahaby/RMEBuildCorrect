@@ -69,7 +69,20 @@ const getCategory = asyncHandler(async (req, res) => {
   });
 });
 
+async function validateParent(parentId, categoryId) {
+  const seen = new Set(categoryId ? [String(categoryId).toLowerCase()] : []);
+  while (parentId) {
+    const id = String(parentId).toLowerCase();
+    if (seen.has(id)) throw new AppError("A category cannot be its own ancestor", 400);
+    seen.add(id);
+    const parent = await Category.findById(id).select("parentId").lean();
+    if (!parent) throw new AppError("Parent category not found", 400);
+    parentId = parent.parentId;
+  }
+}
+
 const createCategory = asyncHandler(async (req, res) => {
+  await validateParent(req.body.parentId);
   const slug = req.body.slug ? createSlug(req.body.slug) : createSlug(req.body.name);
   const category = await Category.create({
     name: req.body.name,
@@ -94,6 +107,7 @@ const updateCategory = asyncHandler(async (req, res) => {
     patch.parentId = null;
   }
 
+  await validateParent(patch.parentId, req.params.id);
   const category = await Category.findByIdAndUpdate(req.params.id, patch, {
     new: true,
     runValidators: true,

@@ -1,3 +1,5 @@
+// Each section accepts [code, name, children]. Children can have their own
+// children arrays at any depth. Use a stable, globally unique slug for renames.
 const csiTaxonomy = [
   {
     code: "03",
@@ -16,7 +18,9 @@ const csiTaxonomy = [
     code: "04",
     name: "MASONRY",
     sections: [
-      ["04 20 00", "UNIT MASONRY"],
+      ["04 20 00", "UNIT MASONRY", [
+        { name: "Unit Masonry Installation", slug: "unit-masonry-installation" },
+      ]],
       ["04 42 00", "EXTERIOR STONE CLADDING"],
     ],
   },

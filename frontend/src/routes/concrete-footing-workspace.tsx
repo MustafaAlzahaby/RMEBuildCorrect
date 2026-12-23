@@ -1,18 +1,10 @@
+import { FeedbackTab } from "@/components/FeedbackTab";
 import { useEffect, useRef, useState } from "react";
 import { footingContext, footingTitle, trackLibraryActivity } from "@/api/libraryActivity";
 import { Link, useLocation } from "react-router-dom";
-import {
-  BookOpen,
-  Calculator,
-  ClipboardCheck,
-  ClipboardList,
-  Download,
-  FileText,
-  FolderOpen,
-  HardHat,
-  Lightbulb,
-} from "lucide-react";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Download, FileText } from "lucide-react";
+import { SectionTabs } from "@/components/SectionTabs";
+import { Tabs, TabsContent } from "@/components/ui/tabs";
 import { QuantityCalculator } from "@/components/QuantityCalculator";
 import { ExecutionPhotos, FootingPhotoGallery } from "@/components/FootingPhotos";
 import general from "@/data/concrete-footings/general.txt?raw";
@@ -26,16 +18,13 @@ import { footingPdfLocation, type FootingPdf } from "@/data/concrete-footings/do
 import { footingPdfScope } from "@/api/subdivisionPdfs";
 import { useSubdivisionPdfs } from "@/hooks/use-subdivision-pdfs";
 import sitePhotosDocx from "@/data/concrete-footings/references/Site-Photos.docx?url";
-import type { LucideIcon } from "lucide-react";
 
 const tabs: {
   label: string;
-  Icon: LucideIcon;
   documents?: { filename: FootingPdf; label: string; page?: number }[];
 }[] = [
   {
     label: "Overview",
-    Icon: BookOpen,
     documents: [
       { filename: "Construction-Guide.pdf", label: "Construction Guide", page: 3 },
       { filename: "Egyptian-Concrete-Code-2025.pdf", label: "Egyptian Concrete Code 2025" },
@@ -43,7 +32,6 @@ const tabs: {
   },
   {
     label: "Before You Start",
-    Icon: ClipboardList,
     documents: [
       { filename: "Specifications.pdf", label: "Technical Specifications" },
       { filename: "ACI-301-99.pdf", label: "ACI 301-99 · Concrete Specifications" },
@@ -52,7 +40,6 @@ const tabs: {
   },
   {
     label: "Execution Guide",
-    Icon: HardHat,
     documents: [
       { filename: "Construction-Guide.pdf", label: "Execution Procedure", page: 8 },
       { filename: "Site-Photos.pdf", label: "Site Photos" },
@@ -60,7 +47,6 @@ const tabs: {
   },
   {
     label: "Quality & Inspection",
-    Icon: ClipboardCheck,
     documents: [
       { filename: "ITP.pdf", label: "Inspection & Test Plan (ITP)" },
       { filename: "ACI-214-77.pdf", label: "ACI 214-77 · Strength Test Results" },
@@ -69,18 +55,15 @@ const tabs: {
   },
   {
     label: "Method Statement",
-    Icon: FileText,
     documents: [{ filename: "Method-Statement.pdf", label: "Method Statement" }],
   },
   {
     label: "QS & Measurement",
-    Icon: Calculator,
     documents: [{ filename: "Construction-Guide.pdf", label: "Material Quantities", page: 5 }],
   },
-  { label: "Reference Library", Icon: FolderOpen },
+  { label: "Reference Library" },
   {
     label: "Lessons Learned",
-    Icon: Lightbulb,
     documents: [{ filename: "Construction-Guide.pdf", label: "Lessons Learned", page: 14 }],
   },
 ];
@@ -145,7 +128,7 @@ function PreparationChecklist({
   );
 }
 
-export function ConcreteFootingWorkspace() {
+export function ConcreteFootingWorkspace({ embedded = false }: { embedded?: boolean }) {
   const {
     documents: pdfs,
     error: pdfError,
@@ -155,7 +138,10 @@ export function ConcreteFootingWorkspace() {
   const [reviewed, setReviewed] = useState<string[]>([]);
   const recorded = useRef(false);
   const heading = useRef<HTMLHeadingElement>(null);
-  const { state } = useLocation();
+  const { state, key, search } = useLocation();
+  useEffect(() => {
+    if (new URLSearchParams(search).has("comment")) setActive("Feedback");
+  }, [key, search]);
   const libraryLocation = {
     pathname: "/library",
     search: state?.categoryId ? new URLSearchParams({ category: state.categoryId }).toString() : "",
@@ -174,7 +160,7 @@ export function ConcreteFootingWorkspace() {
   }
 
   return (
-    <div className="page-shell space-y-5 py-8">
+    <div className={embedded ? "space-y-5" : "page-shell space-y-5 py-8"}>
       <nav aria-label="Breadcrumb" className="flex flex-wrap gap-2 text-sm text-muted-foreground">
         <Link to="/dashboard" className="hover:underline">
           Engineering Workspace
@@ -210,25 +196,7 @@ export function ConcreteFootingWorkspace() {
         <h2 id="footing-guide-sections" className="mb-2 font-guide text-base font-semibold">
           Guide sections
         </h2>
-        <TabsList
-          aria-labelledby="footing-guide-sections"
-          className="grid h-auto w-full grid-cols-2 gap-x-2 gap-y-1 rounded-t-xl rounded-b-none border border-border bg-muted/40 px-2 pt-2 pb-0 md:grid-cols-4"
-        >
-          {tabs.map(({ label, Icon }) => (
-            <TabsTrigger
-              key={label}
-              value={label}
-              className="group h-full min-h-16 min-w-0 justify-start gap-2 whitespace-normal rounded-t-md rounded-b-none border border-b-[3px] border-border bg-primary/8 px-2.5 py-2.5 text-start leading-snug text-foreground hover:border-b-primary/60 hover:bg-primary/12 data-[state=active]:border-primary data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:hover:bg-primary data-[state=active]:shadow-none motion-safe:data-[state=active]:animate-[guide-tab-pulse_3.6s_ease-in-out_infinite] sm:gap-3 sm:px-3"
-            >
-              <span className="grid size-8 shrink-0 place-items-center rounded-md border border-primary/15 bg-card text-primary group-data-[state=active]:bg-primary-foreground group-data-[state=active]:text-primary sm:size-9">
-                <Icon className="size-[18px] sm:size-5" strokeWidth={2.25} aria-hidden="true" />
-              </span>
-              <span className="font-sans text-[15px] font-semibold leading-snug group-data-[state=active]:font-bold group-data-[state=active]:text-black dark:group-data-[state=active]:text-foreground sm:text-base">
-                {label}
-              </span>
-            </TabsTrigger>
-          ))}
-        </TabsList>
+        <SectionTabs items={[...tabs, { label: "Feedback" }]} ariaLabel="Guide sections" />
         {tabs.map(({ label, documents }, index) => {
           const tabPdfs = pdfs.filter((pdf) => pdf.tabs.includes(label));
           const linkedPdfs = tabPdfs.filter((pdf) => pdf.url);
@@ -375,6 +343,7 @@ export function ConcreteFootingWorkspace() {
             </TabsContent>
           );
         })}
+        <FeedbackTab scope="concrete-footings" />
       </Tabs>
     </div>
   );

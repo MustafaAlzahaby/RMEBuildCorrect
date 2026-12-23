@@ -57,3 +57,7 @@ export function lessonBelongsToCategory(
   const category = categories.find(({ id }) => id === lessonCategoryId);
   return categoryPath(categories, category).some(({ id }) => id === selectedCategoryId);
 }
+
+export function dashboardGuidePath(id: string) {
+  return "/dashboard?" + new URLSearchParams({ guide: id });
+}

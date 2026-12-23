@@ -1,17 +1,23 @@
+import { useLocation } from "react-router-dom";
+import { FeedbackTab } from "@/components/FeedbackTab";
 import { FileText } from "lucide-react";
 import { fileOpenHandlers, trackLibraryActivity } from "@/api/libraryActivity";
 import { subdivisionPdfTabs, type VisiblePdf } from "@/api/subdivisionPdfs";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { SectionTabs } from "@/components/SectionTabs";
+import { Tabs, TabsContent } from "@/components/ui/tabs";
 
 export function SubdivisionContentTabs({
+  categoryId,
   name,
   documents,
   showAll = false,
 }: {
+  categoryId: string;
   name: string;
   documents: VisiblePdf[];
   showAll?: boolean;
 }) {
+  const location = useLocation();
   const populated = subdivisionPdfTabs.filter((tab) =>
     documents.some((document) => document.tabs.includes(tab)),
   );
@@ -20,25 +26,23 @@ export function SubdivisionContentTabs({
   if (!defaultTab) return null;
 
   return (
-    <Tabs defaultValue={defaultTab} onValueChange={(tab) => trackLibraryActivity("tab", tab, name)}>
-      <TabsList
-        aria-label="Subdivision guide tabs"
-        className="h-auto w-full flex-wrap justify-start gap-2 rounded-xl border bg-card p-2"
-      >
-        {tabs.map((tab) => (
-          <TabsTrigger
-            key={tab}
-            value={tab}
-            className="min-h-11 whitespace-normal border border-border bg-primary/5 px-4 text-start text-foreground hover:border-primary/50 data-[state=active]:border-primary data-[state=active]:bg-primary/15 data-[state=active]:font-semibold"
-          >
-            {tab}
-          </TabsTrigger>
-        ))}
-      </TabsList>
+    <Tabs
+      key={location.key}
+      defaultValue={new URLSearchParams(location.search).has("comment") ? "Feedback" : defaultTab}
+      onValueChange={(tab) => trackLibraryActivity("tab", tab, name)}
+    >
+      <SectionTabs
+        items={[...tabs, "Feedback"].map((label) => ({ label }))}
+        ariaLabel="Subdivision guide tabs"
+      />
       {tabs.map((tab) => {
         const entries = documents.filter((document) => document.tabs.includes(tab));
         return (
-          <TabsContent key={tab} value={tab} className="rounded-xl border bg-card p-4 sm:p-6">
+          <TabsContent
+            key={tab}
+            value={tab}
+            className="mt-0 rounded-b-xl border border-t-0 bg-card p-4 sm:p-6"
+          >
             <h2 className="mb-4 text-xl font-semibold">{tab}</h2>
             {entries.length ? (
               <ul className="space-y-4">
@@ -75,6 +79,7 @@ export function SubdivisionContentTabs({
           </TabsContent>
         );
       })}
+      <FeedbackTab scope={"category-" + categoryId} />
     </Tabs>
   );
 }

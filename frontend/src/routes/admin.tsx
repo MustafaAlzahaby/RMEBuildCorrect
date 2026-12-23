@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
-import { BookOpen, ClipboardCheck, FolderKanban, Plus, Shield, Users } from "lucide-react";
+import { Plus, Shield } from "lucide-react";
 import { useSearchParams } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { SectionTabs } from "@/components/SectionTabs";
+import { Tabs, TabsContent } from "@/components/ui/tabs";
 import {
   Dialog,
   DialogContent,
@@ -37,7 +38,7 @@ import { AdminGuides } from "@/components/admin/AdminGuides";
 import { AdminCategoryTree } from "@/components/admin/AdminCategoryTree";
 import { listUsers, setUserActive, updateUserRole, type AdminUser } from "@/api/users";
 import { UserActivityDialog } from "@/components/admin/UserActivityDialog";
-import { categoryLabel } from "@/lib/categories";
+import { categoryLabel, categoryPath } from "@/lib/categories";
 import type { Category, User, UserRole } from "@/types";
 import { toast } from "sonner";
 import { AdminSubmissionReview } from "@/routes/submissions";
@@ -80,33 +81,29 @@ function AdminContent() {
       <Tabs
         value={activeTab}
         onValueChange={(value) => setParams({ tab: value })}
-        className="flex flex-col gap-6 md:flex-row"
+        className="flex flex-col"
       >
-        <TabsList
-          aria-label="Administration"
-          className="flex h-auto w-full flex-row flex-wrap gap-1 bg-surface p-1 md:w-56 md:self-start md:flex-col md:items-stretch"
-        >
-          <TabsTrigger value="lessons" className="min-h-12 justify-start gap-2">
-            <BookOpen className="h-4 w-4" /> Guides
-          </TabsTrigger>
-          <TabsTrigger value="categories" className="min-h-12 justify-start gap-2">
-            <FolderKanban className="h-4 w-4" /> Categories
-          </TabsTrigger>
-          <TabsTrigger value="users" className="min-h-12 justify-start gap-2">
-            <Users className="h-4 w-4" /> Users
-          </TabsTrigger>
-          <TabsTrigger value="submissions" className="min-h-12 justify-start gap-2">
-            <ClipboardCheck className="h-4 w-4" /> Submissions
-            {count > 0 && (
-              <span
-                aria-label={`${count} pending submissions`}
-                className="ms-auto inline-grid h-5 min-w-5 place-items-center rounded-full bg-red-600 px-1.5 text-[11px] font-semibold leading-none text-white tabular-nums"
-              >
-                {count > 99 ? "99+" : count}
-              </span>
-            )}
-          </TabsTrigger>
-        </TabsList>
+        <SectionTabs
+          ariaLabel="Administration"
+          items={[
+            { value: "lessons", label: "Guides" },
+            { value: "categories", label: "Categories" },
+            { value: "users", label: "Users" },
+            {
+              value: "submissions",
+              label: "Submissions",
+              badge:
+                count > 0 ? (
+                  <span
+                    aria-label={`${count} pending submissions`}
+                    className="ms-auto inline-grid h-5 min-w-5 place-items-center rounded-full bg-red-600 px-1.5 text-[11px] font-semibold leading-none text-white tabular-nums"
+                  >
+                    {count > 99 ? "99+" : count}
+                  </span>
+                ) : null,
+            },
+          ]}
+        />
 
         <div className="min-w-0 flex-1">
           <TabsContent value="categories">
@@ -264,7 +261,7 @@ function CategoryForm({
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const parents = categories.filter(
-    (item) => item.id !== initial?.id && (!item.parentId || item.id === initial?.parentId),
+    (item) => !initial || !categoryPath(categories, item).some((node) => node.id === initial.id),
   );
   async function submit(event: FormEvent) {
     event.preventDefault();
@@ -289,7 +286,7 @@ function CategoryForm({
   return (
     <form onSubmit={submit} className="space-y-4">
       <p className="text-sm leading-6 text-muted-foreground">
-        Choose a parent division to create a subsection for your guides.
+        Choose a division or subdivision to add a child category.
       </p>
       <fieldset disabled={saving} className="space-y-4">
         <div>
@@ -305,7 +302,7 @@ function CategoryForm({
               <SelectItem value="none">None — create a top-level division</SelectItem>
               {parents.map((item) => (
                 <SelectItem key={item.id} value={item.id}>
-                  {categoryLabel(item)}
+                  {categoryPath(categories, item).map(categoryLabel).join(" / ")}
                 </SelectItem>
               ))}
             </SelectContent>

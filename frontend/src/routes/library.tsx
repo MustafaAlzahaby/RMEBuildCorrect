@@ -181,6 +181,7 @@ export function LibraryPage() {
         <section aria-label="Subdivision PDFs" className="mb-6 rounded-xl border bg-card p-5">
           <h2 className="mb-3 text-xl font-semibold">{selectedSection.name} PDFs</h2>
           <SubdivisionContentTabs
+            categoryId={selectedSection.id}
             key={`${selectedSection.id}/${documentTabs.join("/")}`}
             name={selectedSection.name}
             documents={subdivisionPdfs}
