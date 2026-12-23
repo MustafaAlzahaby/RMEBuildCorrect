@@ -16,10 +16,10 @@ test("guide feedback validates comments and enforces reply ownership and like-de
   const { Reaction, Comment, Revision } = require("../src/models/GuideFeedback");
   const revisions = new Map();
   t.mock.method(Revision, "findById", (id) => ({
-    lean: () => ({ revision: revisions.get(id) ?? 0 }),
+    lean: () => revisions.get(id),
   }));
-  t.mock.method(Revision, "updateOne", ({ _id }, { $inc }) => {
-    revisions.set(_id, (revisions.get(_id) ?? 0) + $inc.revision);
+  t.mock.method(Revision, "updateOne", ({ _id }, { $inc, $set }) => {
+    revisions.set(_id, { revision: (revisions.get(_id)?.revision ?? 0) + $inc.revision, ...$set });
   });
   const votes = new Map();
   const comments = [];
@@ -239,6 +239,9 @@ test("guide feedback validates comments and enforces reply ownership and like-de
         assert.equal(marker.revision, expectedRevision);
       }
       const [reader, admin] = await Promise.all([readerEvent(), adminEvent()]);
+      const catchup = await call("/revision?since=" + (expectedRevision - 1), undefined, "B");
+      const { type, ...payload } = reader;
+      assert.deepEqual(catchup.update, payload);
       assert.deepEqual(admin, reader);
       assert.equal(
         reader.kind,

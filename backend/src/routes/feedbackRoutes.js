@@ -37,14 +37,22 @@ router.get(
   "/:scope/revision",
   asyncHandler(async (req, res) => {
     const row = await Revision.findById(req.params.scope).lean();
-    res.set("Cache-Control", "private, no-store").json({ revision: row?.revision ?? 0 });
+    const revision = row?.revision ?? 0;
+    res.set("Cache-Control", "private, no-store").json({
+      revision,
+      update: String(revision - 1) === req.query.since ? row?.update : undefined,
+    });
   }),
 );
 
 async function broadcast(scope, update) {
   publish(scope, update);
   try {
-    await Revision.updateOne({ _id: scope }, { $inc: { revision: 1 } }, { upsert: true });
+    await Revision.updateOne(
+      { _id: scope },
+      { $inc: { revision: 1 }, $set: { update } },
+      { upsert: true },
+    );
   } catch (error) {
     // A failed fallback marker must not turn a committed comment into a retry.
     console.error("Feedback revision update failed", error);

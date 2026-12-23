@@ -243,14 +243,15 @@ function GuideFeedback({
       }, 70);
     }
     requestRefresh.current = schedule;
+    function receive(change: LiveChange) {
+      if (writing.current || signal.aborted) return;
+      if (running) duringLoad.push(change);
+      setData((current) => applyChange(current, change, isAdmin));
+    }
     if (typeof EventSource !== "undefined") {
       stream = new EventSource(apiUrl(url + "/events"), { withCredentials: true });
       stream.onmessage = (event) => {
-        if (event.data.startsWith("{") && !writing.current) {
-          const change: LiveChange = JSON.parse(event.data);
-          if (running) duringLoad.push(change);
-          setData((current) => applyChange(current, change, isAdmin));
-        }
+        if (event.data.startsWith("{")) receive(JSON.parse(event.data));
         if (event.data !== "ready" || connected || !running || resource.peek()) schedule();
         connected = true;
       };
@@ -268,10 +269,12 @@ function GuideFeedback({
       if (checking || signal.aborted || document.hidden) return;
       checking = true;
       try {
-        const result = await apiRequest<{ revision: number }>(url + "/revision", {
+        const path = url + "/revision" + (revision === undefined ? "" : "?since=" + revision);
+        const result = await apiRequest<{ revision: number; update?: LiveChange }>(path, {
           signal,
           cache: "no-store",
         });
+        if (result.update) receive(result.update);
         if (result.revision !== revision || Date.now() - lastSuccess > 30000) schedule();
         revision = result.revision;
       } catch {

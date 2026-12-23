@@ -1,5 +1,5 @@
 const Notification = require("../models/FeedbackNotification");
-const { Comment, Reaction } = require("../models/GuideFeedback");
+const { Comment, Revision } = require("../models/GuideFeedback");
 
 // Each process shares one database listener across all open guide feeds.
 // Local writes are also delivered directly, including on standalone MongoDB.
@@ -19,8 +19,7 @@ function watchDatabase() {
   const db = Comment.db.db;
   if (!db || watcher || retry || !feeds.size) return;
   const collections = [
-    Comment.collection.name,
-    Reaction.collection.name,
+    Revision.collection.name,
     Notification.collection.name,
   ];
   const stream = db.watch(
@@ -31,7 +30,7 @@ function watchDatabase() {
           operationType: { $in: ["insert", "update", "replace"] },
         },
       },
-      { $project: { "fullDocument.scope": 1, "fullDocument.recipient": 1 } },
+      { $project: { "fullDocument._id": 1, "fullDocument.update": 1, "fullDocument.recipient": 1 } },
     ],
     { fullDocument: "updateLookup" },
   );
@@ -39,8 +38,9 @@ function watchDatabase() {
   stream.on("change", (event) => {
     if (event.fullDocument?.recipient)
       publish("inbox:" + event.fullDocument.recipient);
-    const scope = event.fullDocument?.scope;
-    if (scope) publish(scope.split(":")[0]);
+    // Forward the same public payload to listeners on other serverless instances.
+    const row = event.fullDocument;
+    if (row?.update) publish(row._id, row.update);
   });
   function reconnect() {
     if (watcher !== stream) return;

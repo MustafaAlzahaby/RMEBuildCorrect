@@ -28,7 +28,11 @@ const commentSchema = new mongoose.Schema(
 commentSchema.index({ scope: 1, rootId: 1, _id: -1 });
 
 // Shared across API workers, including MongoDB deployments without change streams.
-const revisionSchema = new mongoose.Schema({ _id: String, revision: Number });
+const revisionSchema = new mongoose.Schema({
+  _id: String,
+  revision: Number,
+  update: mongoose.Schema.Types.Mixed,
+});
 
 module.exports = {
   Revision: mongoose.model("GuideFeedbackRevision", revisionSchema),
